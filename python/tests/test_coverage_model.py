@@ -22,10 +22,9 @@ def test_enforce_zero_at_zero_feature():
 
 def test_enforce_zero_at_full_feature():
     probs = np.array([0.2, 0.3, 0.5])
-    gated = cm.enforce_zero_at_full_feature(probs, 48, 48, zeroed_index=0, absorbing_index=2)
+    gated = cm.enforce_zero_at_full_feature(probs, 48, 48, zeroed_index=0)
     assert gated[0] == 0.0
-    assert gated[1] == 0.3          # untouched
-    assert abs(gated[2] - 0.7) < 1e-12   # absorbed all of class 0's mass
+    assert np.allclose(gated[1:], [0.375, 0.625])   # renormalized, ratio 0.3 : 0.5 kept
     assert abs(gated.sum() - 1.0) < 1e-12
 
 
@@ -35,8 +34,7 @@ def test_blend_stays_in_simplex(physics):
 
     for c in np.linspace(0, 60, 50):
         p = cm.blend_beyond_sampled_range(raw, c, trusted_max=16, feature_cap=physics.n_sites,
-                                           zeroed_index=physics.zeroed_full_index,
-                                           absorbing_index=physics.absorbing_full_index)
+                                           zeroed_index=physics.zeroed_full_index)
         assert np.all(p >= -1e-12)
         assert abs(p.sum() - 1.0) < 1e-9
 
@@ -46,9 +44,9 @@ def test_blend_reaches_zero_ads_at_cap(physics):
         return np.array([0.5, 0.1, 0.4])   # deliberately doesn't decay on its own
 
     p_cap = cm.blend_beyond_sampled_range(raw, physics.n_sites, trusted_max=16, feature_cap=physics.n_sites,
-                                           zeroed_index=0, absorbing_index=2)
+                                           zeroed_index=0)
     assert p_cap[0] == 0.0
-    assert abs(p_cap[1] - 0.1) < 1e-12   # untouched class
+    assert np.allclose(p_cap[1:], [0.2, 0.8])   # renormalized
 
 
 def test_blend_with_ceiling_below_trusted_max(physics):
@@ -57,23 +55,24 @@ def test_blend_with_ceiling_below_trusted_max(physics):
     def raw(c):
         return np.array([0.5 - 0.01 * c, 0.1, 0.4 + 0.01 * c])
 
-    kw = dict(trusted_max=16, feature_cap=physics.n_sites, zeroed_index=0, absorbing_index=2, ceiling=10.0)
+    kw = dict(trusted_max=16, feature_cap=physics.n_sites, zeroed_index=0, ceiling=10.0)
     assert cm.blend_limits(16, physics.n_sites, 10.0) == (16, 16)
     for c in (5.0, 10.0, 12.0, 16.0):
         assert np.array_equal(cm.blend_beyond_sampled_range(raw, c, **kw), raw(c))
     p = cm.blend_beyond_sampled_range(raw, 16.5, **kw)
-    assert p[0] == 0.0 and abs(p[2] - (raw(16.0)[0] + raw(16.0)[2])) < 1e-12   # endpoint built at 16
+    p16 = raw(16.0)
+    assert p[0] == 0.0 and np.allclose(p[1:], p16[1:] / (1 - p16[0]))   # endpoint built at 16
 
 
 def test_blend_with_ceiling_above_trusted_max(physics):
     def raw(c):
         return np.array([0.5, 0.1, 0.4])
 
-    kw = dict(trusted_max=16, feature_cap=physics.n_sites, zeroed_index=0, absorbing_index=2, ceiling=20.0)
+    kw = dict(trusted_max=16, feature_cap=physics.n_sites, zeroed_index=0, ceiling=20.0)
     assert cm.blend_limits(16, physics.n_sites, 20.0) == (16, 20.0)
     assert np.array_equal(cm.blend_beyond_sampled_range(raw, 16.0, **kw), raw(16.0))
-    assert np.allclose(cm.blend_beyond_sampled_range(raw, 18.0, **kw), [0.25, 0.1, 0.65])   # half way
-    assert np.allclose(cm.blend_beyond_sampled_range(raw, 25.0, **kw), [0.0, 0.1, 0.9])
+    assert np.allclose(cm.blend_beyond_sampled_range(raw, 18.0, **kw), [0.25, 0.15, 0.6])   # half way
+    assert np.allclose(cm.blend_beyond_sampled_range(raw, 25.0, **kw), [0.0, 0.2, 0.8])
 
 
 def test_sample_outcome_distribution():
@@ -116,7 +115,7 @@ def test_run_coverage_walk_bounded(physics):
         return cm.blend_beyond_sampled_range(
             lambda cc: np.array([max(0.6 - 0.03 * cc, 0.0), 0.1, min(0.3 + 0.03 * cc, 0.9)]),
             c, trusted_max=16, feature_cap=physics.n_sites,
-            zeroed_index=physics.zeroed_full_index, absorbing_index=physics.absorbing_full_index)
+            zeroed_index=physics.zeroed_full_index)
 
     trace = cm.run_coverage_walk(probs_fn, coverage_delta=[1, 0, -1], n_steps=5000, seed=0)
     assert trace.min() >= 0

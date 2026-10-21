@@ -13,8 +13,8 @@
 !> Coverage physics shared by both (mirrors coverage_model.py):
 !>   - zero-at-zero-coverage gate: ZeroedZeroIndex has probability 0 at coverage 0;
 !>   - blend beyond the sampled coverage range: the fitted model is used up to
-!>     BlendLo and blended linearly toward the no-adsorption endpoint (the
-!>     ZeroedFullIndex mass moved to AbsorbingFullIndex) up to BlendHi, see
+!>     BlendLo and blended linearly toward the no-adsorption endpoint
+!>     (ZeroedFullIndex set to 0, the rest renormalized) up to BlendHi, see
 !>     BlendLimits; the ceiling of the NN is interpolated multilinearly
 !>     over (velocity, angle), the grid has one per cell;
 !>   - inverse-CDF outcome sampling and the adsorbate-count -> model-patch
@@ -104,8 +104,7 @@ CASE ("nn_ensemble")
                                                         Model%NN%CeilingGrid, [Velocity, Angle], 1, EmptyIdx)
   CALL BlendLimits(Model%NN%CoverageMax, Model%NN%HasCeiling, Ceiling, REAL(Model%NSites, wp), BlendLo, BlendHi)
   Probs = NNRawProbs(Model, MIN(Coverage, BlendLo), Velocity, Angle)
-  Probs = BlendFromBoundary(Probs, Coverage, BlendLo, BlendHi, REAL(Model%NSites, wp), &
-                            Model%ZeroedFullIndex, Model%AbsorbingFullIndex)
+  Probs = BlendFromBoundary(Probs, Coverage, BlendLo, BlendHi, REAL(Model%NSites, wp), Model%ZeroedFullIndex)
 CASE ("grid")
   Probs = EvalGridModel(Model, Model%Grid%Axes, Model%Grid%Shape, Model%Grid%InterpMethod, Coverage, &
                         [Velocity, Angle], GridCellLeaf, Model%NClasses)
@@ -207,11 +206,11 @@ END SUBROUTINE BlendLimits
 !> endpoint built by EnforceZeroAtFullFeature, reached at BlendHi.
 !> Mirrors coverage_model.py's blend_beyond_sampled_range.
 !==================================================================================================================================
-FUNCTION BlendFromBoundary(PAtQuery, Coverage, BlendLo, BlendHi, Cap, ZeroedIndex, AbsorbingIndex) RESULT(Probs)
+FUNCTION BlendFromBoundary(PAtQuery, Coverage, BlendLo, BlendHi, Cap, ZeroedIndex) RESULT(Probs)
 ! INPUT / OUTPUT VARIABLES
 REAL(wp), INTENT(IN) :: PAtQuery(:)
 REAL(wp), INTENT(IN) :: Coverage, BlendLo, BlendHi, Cap
-INTEGER,  INTENT(IN) :: ZeroedIndex, AbsorbingIndex
+INTEGER,  INTENT(IN) :: ZeroedIndex
 REAL(wp) :: Probs(SIZE(PAtQuery))
 ! LOCAL VARIABLES
 REAL(wp) :: PEnd(SIZE(PAtQuery)), T
@@ -220,7 +219,7 @@ IF (Coverage <= BlendLo) THEN
   Probs = PAtQuery
   RETURN
 END IF
-PEnd = EnforceZeroAtFullFeature(PAtQuery, Cap, Cap, ZeroedIndex, AbsorbingIndex)
+PEnd = EnforceZeroAtFullFeature(PAtQuery, Cap, Cap, ZeroedIndex)
 IF (Coverage >= BlendHi) THEN
   Probs = PEnd
   RETURN
@@ -251,21 +250,23 @@ END IF
 END FUNCTION EnforceZeroAtZeroFeature
 
 !==================================================================================================================================
-!> Hard-zero Probs(ZeroedIndex) once FeatureValue >= FeatureCap, moving its
-!> mass to Probs(AbsorbingIndex). Mirrors coverage_model.py's
-!> enforce_zero_at_full_feature.
+!> Hard-zero Probs(ZeroedIndex) once FeatureValue >= FeatureCap, renormalizing
+!> the rest. Mirrors coverage_model.py's enforce_zero_at_full_feature.
 !==================================================================================================================================
-FUNCTION EnforceZeroAtFullFeature(Probs, FeatureValue, FeatureCap, ZeroedIndex, AbsorbingIndex) RESULT(Out)
+FUNCTION EnforceZeroAtFullFeature(Probs, FeatureValue, FeatureCap, ZeroedIndex) RESULT(Out)
 ! INPUT / OUTPUT VARIABLES
 REAL(wp), INTENT(IN) :: Probs(:)
 REAL(wp), INTENT(IN) :: FeatureValue, FeatureCap
-INTEGER,  INTENT(IN) :: ZeroedIndex, AbsorbingIndex
+INTEGER,  INTENT(IN) :: ZeroedIndex
 REAL(wp) :: Out(SIZE(Probs))
+! LOCAL VARIABLES
+REAL(wp) :: Total
 !----------------------------------------------------------------------------------------------------------------------------
 Out = Probs
 IF (FeatureValue >= FeatureCap .AND. Out(ZeroedIndex) /= 0.0_wp) THEN
-  Out(AbsorbingIndex) = Out(AbsorbingIndex) + Out(ZeroedIndex)
   Out(ZeroedIndex) = 0.0_wp
+  Total = SUM(Out)
+  IF (Total > 0.0_wp) Out = Out / Total
 END IF
 END FUNCTION EnforceZeroAtFullFeature
 
@@ -322,8 +323,7 @@ REAL(wp) :: BlendLo, BlendHi
 ASSOCIATE(Cell => Model%Grid%Cells(FlatIdx))
   CALL BlendLimits(Cell%CoverageMax, Cell%HasCeiling, Cell%Ceiling, REAL(Model%NSites, wp), BlendLo, BlendHi)
   Probs = GridCellRaw(Cell, MIN(Feature, BlendLo), Model%ZeroedZeroIndex, NClasses)
-  Probs = BlendFromBoundary(Probs, Feature, BlendLo, BlendHi, REAL(Model%NSites, wp), &
-                            Model%ZeroedFullIndex, Model%AbsorbingFullIndex)
+  Probs = BlendFromBoundary(Probs, Feature, BlendLo, BlendHi, REAL(Model%NSites, wp), Model%ZeroedFullIndex)
 END ASSOCIATE
 END FUNCTION GridCellLeaf
 

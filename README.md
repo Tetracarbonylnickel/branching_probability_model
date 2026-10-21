@@ -24,7 +24,7 @@ The package holds two model types. Both carry the same coverage physics (next se
 ## Coverage physics
 
 - **No O₂ at zero coverage.** The O₂ desorption probability is exactly 0 at c = 0, and the other two are renormalized.
-- **Blend beyond the sampled coverage.** The training data reach coverage 16. Each fitted model is used as is up to that highest sampled coverage. Beyond it, the probabilities blend linearly toward the endpoint without adsorption, where the adsorption probability is handed to O₂ desorption. The endpoint is reached at the ceiling of the condition. If the ceiling lies at or below 16, the switch is immediate above 16.
+- **Blend beyond the sampled coverage.** The training data reach coverage 16. Each fitted model is used as is up to that highest sampled coverage. Beyond it, the probabilities blend linearly toward the endpoint without adsorption, where the adsorption probability is set to zero and O and O₂ desorption are renormalized, so they keep their ratio at coverage 16. The endpoint is reached at the ceiling of the condition. If the ceiling lies at or below 16, the switch is immediate above 16.
 - **Self-consistent ceiling.** The ceiling of a condition is the mean plus 3 standard deviations of the coverage in that condition's own coverage walk (20000 impacts, last 8000), iterated until it is stable. The networks have one ceiling per sampled (velocity, angle), interpolated linearly in between. The grid model has one per cell.
 
 The blend matters only in two cases: a condition whose equilibrium lies near 16 (normal incidence), or a surface element whose coverage was raised by other incidence conditions. A coverage walk at one fixed condition rarely leaves the sampled range.

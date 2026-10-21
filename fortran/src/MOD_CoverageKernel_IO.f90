@@ -80,7 +80,6 @@ Model%Scheme             = H5ReadStrAttr(FileID, "scheme")
 Model%NSites             = H5ReadIntAttr(FileID, "n_sites")
 Model%ZeroedZeroIndex    = H5ReadIntAttr(FileID, "zeroed_zero_index")    + 1
 Model%ZeroedFullIndex    = H5ReadIntAttr(FileID, "zeroed_full_index")    + 1
-Model%AbsorbingFullIndex = H5ReadIntAttr(FileID, "absorbing_full_index") + 1
 Model%NClasses           = H5ReadIntAttr(FileID, "n_classes")
 Model%CoverageDelta      = H5ReadRealFlat(FileID, "coverage_delta")
 IF (SIZE(Model%CoverageDelta) /= Model%NClasses) ERROR STOP "MOD_CoverageKernel_IO: coverage_delta length /= n_classes"

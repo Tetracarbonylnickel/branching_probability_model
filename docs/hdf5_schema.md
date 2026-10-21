@@ -12,8 +12,9 @@ Every array's shape comes from the fitted model. Nothing here is a fixed constan
 /n_classes                   int attr
 /n_sites                     int attr   -- number of adsorption sites of the training patch
 /zeroed_zero_index           int attr   -- class with probability 0 at coverage 0 (0-based)
-/zeroed_full_index           int attr   -- class with probability 0 at coverage n_sites (0-based)
-/absorbing_full_index        int attr   -- class taking over that probability (0-based)
+/zeroed_full_index           int attr   -- class with probability 0 at coverage n_sites (0-based);
+                                          the other classes are renormalized
+/absorbing_full_index        int attr   -- unused since 2026-10-21 (Python still writes it, Fortran ignores it)
 /coverage_delta              (n_classes,) float  -- coverage change of each outcome
 /model_area_nm2              float attr (optional) -- area of the training patch, for
                                           map_adsorbate_count_to_coverage / MapAdsorbateCountToCoverage
