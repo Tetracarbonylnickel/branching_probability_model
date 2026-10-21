@@ -15,10 +15,9 @@ Physics, for any number of outcome classes:
    impossible once every site is occupied. Instead of trusting a raw model
    far beyond the coverages it was trained on, the raw probabilities are
    used up to blend_lo and then blended linearly toward the endpoint in which
-   the adsorption probability is set to zero and the rest renormalized (the
-   other outcomes keep their ratio at blend_lo), reached at blend_hi (see
-   blend_limits). Blending two valid probability vectors cannot leave the
-   simplex.
+   the adsorption probability is handed to the absorbing class, reached at
+   blend_hi (see blend_limits). Blending two valid probability vectors cannot
+   leave the simplex.
 3. The far end of the blend ("ceiling") is a self-consistent Monte Carlo
    fixed point per sampled condition: run the blended model's own coverage
    walk and take mean + k * standard deviation of its tail (compute_ceiling).
@@ -63,17 +62,14 @@ def enforce_zero_at_zero_feature(probs, feature_value, zeroed_index):
     return probs
 
 
-def enforce_zero_at_full_feature(probs, feature_value, feature_cap, zeroed_index):
-    """Hard-zero probs[zeroed_index] once feature_value >= feature_cap, renormalizing the rest.
-
-    (Until 2026-10-21 all of its mass went to one absorbing class, O2 desorption.)"""
+def enforce_zero_at_full_feature(probs, feature_value, feature_cap, zeroed_index, absorbing_index):
+    """Hard-zero probs[zeroed_index] once feature_value >= feature_cap, handing all
+    of its mass to probs[absorbing_index] (every other class untouched)."""
     probs = np.asarray(probs, dtype=float)
     if feature_value >= feature_cap and probs[zeroed_index] != 0:
         probs = probs.copy()
+        probs[absorbing_index] += probs[zeroed_index]
         probs[zeroed_index] = 0.0
-        total = probs.sum()
-        if total > 0:
-            probs = probs / total
     return probs
 
 
@@ -94,7 +90,7 @@ def blend_limits(trusted_max, feature_cap, ceiling=None):
 
 
 def blend_beyond_sampled_range(raw_probs_fn, feature_value, trusted_max, feature_cap,
-                               zeroed_index, ceiling=None):
+                               zeroed_index, absorbing_index, ceiling=None):
     """raw_probs_fn as-is up to blend_lo; beyond it a linear blend from
     raw_probs_fn(blend_lo) toward the endpoint built by enforce_zero_at_full_feature,
     reached at blend_hi (see blend_limits)."""
@@ -104,7 +100,7 @@ def blend_beyond_sampled_range(raw_probs_fn, feature_value, trusted_max, feature
         return raw_probs_fn(feature_value)
 
     p_boundary = raw_probs_fn(blend_lo)
-    p_end = enforce_zero_at_full_feature(p_boundary, feature_cap, feature_cap, zeroed_index)
+    p_end = enforce_zero_at_full_feature(p_boundary, feature_cap, feature_cap, zeroed_index, absorbing_index)
 
     if feature_value >= blend_hi:
         return p_end
@@ -120,7 +116,7 @@ class CoveragePhysics:
     n_sites: int
     zeroed_zero_index: int      # class impossible at coverage 0 (recombinative desorption)
     zeroed_full_index: int      # class impossible at coverage >= n_sites (adsorption)
-    absorbing_full_index: int   # unused since 2026-10-21 (the full-coverage gate renormalizes); still read and written
+    absorbing_full_index: int   # class that takes over the zeroed_full_index mass
 
 
 # --------------------------------------------------------------------------- #
@@ -146,7 +142,8 @@ class CoverageCell:
             return enforce_zero_at_zero_feature(p, c, self.physics.zeroed_zero_index)
 
         return blend_beyond_sampled_range(
-            raw, coverage, self.coverage_max, self.physics.n_sites, self.physics.zeroed_full_index,
+            raw, coverage, self.coverage_max, self.physics.n_sites,
+            self.physics.zeroed_full_index, self.physics.absorbing_full_index,
             ceiling=self.ceiling)
 
 
@@ -263,10 +260,11 @@ class CeilingCoverageModel:
         # bind plain values only, so the returned function holds no reference to the
         # raw model (picklable for parallel walks when table=True)
         coverage_max, n_sites = self.coverage_max, self.physics.n_sites
-        zeroed = self.physics.zeroed_full_index
+        zeroed, absorbing = self.physics.zeroed_full_index, self.physics.absorbing_full_index
 
         def probs(c):
-            return blend_beyond_sampled_range(raw, float(c), coverage_max, n_sites, zeroed, ceiling=ceiling)
+            return blend_beyond_sampled_range(raw, float(c), coverage_max, n_sites, zeroed, absorbing,
+                                              ceiling=ceiling)
         return probs
 
     def probs(self, coverage, velocity, angle):
@@ -336,7 +334,8 @@ def compute_ceiling(raw_probs_fn, physics: CoveragePhysics, coverage_max, covera
     for _ in range(max_iter):
         def wrapped(c, ceil=ceil):
             return blend_beyond_sampled_range(
-                raw_probs_fn, c, coverage_max, physics.n_sites, physics.zeroed_full_index, ceiling=ceil)
+                raw_probs_fn, c, coverage_max, physics.n_sites,
+                physics.zeroed_full_index, physics.absorbing_full_index, ceiling=ceil)
 
         trace = run_coverage_walk(wrapped, coverage_delta, n_steps, seed)
         tail = trace[-n_tail:]

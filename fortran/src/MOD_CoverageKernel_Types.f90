@@ -146,6 +146,7 @@ TYPE :: t_CoverageModel
   INTEGER                  :: NSites
   INTEGER                  :: ZeroedZeroIndex        !> 1-based class index impossible at coverage == 0
   INTEGER                  :: ZeroedFullIndex        !> 1-based class index impossible at coverage >= NSites
+  INTEGER                  :: AbsorbingFullIndex     !> 1-based class absorbing ZeroedFullIndex's freed mass
   REAL(wp), ALLOCATABLE    :: CoverageDelta(:)       !> (NClasses)
   LOGICAL                  :: HasModelArea
   REAL(wp)                 :: ModelAreaNm2           !> area of the training surface patch (nm^2)
