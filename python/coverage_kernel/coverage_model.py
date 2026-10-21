@@ -116,7 +116,8 @@ class CoveragePhysics:
     n_sites: int
     zeroed_zero_index: int      # class impossible at coverage 0 (recombinative desorption)
     zeroed_full_index: int      # class impossible at coverage >= n_sites (adsorption)
-    absorbing_full_index: int   # class that takes over the zeroed_full_index mass
+    absorbing_full_index: int   # class that takes over the zeroed_full_index mass (O2 desorption: its share
+                                # of the non-adsorbing outcomes grows with coverage in the data, see README)
 
 
 # --------------------------------------------------------------------------- #
