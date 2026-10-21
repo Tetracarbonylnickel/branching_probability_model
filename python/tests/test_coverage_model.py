@@ -7,7 +7,7 @@ from coverage_kernel import spline_classifier as sc
 
 @pytest.fixture
 def physics():
-    return cm.CoveragePhysics(n_sites=48, zeroed_zero_index=2, zeroed_full_index=0, absorbing_full_index=2)
+    return cm.CoveragePhysics(n_sites=48, zeroed_zero_index=2, zeroed_full_index=0)
 
 
 def test_enforce_zero_at_zero_feature():

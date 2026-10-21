@@ -61,6 +61,7 @@ trace = run_coverage_walk(model.probs_fn(7923.9, 40.0), model.coverage_delta, n_
 
 - **Networks:** `coverage_kernel.nn_train.fit_coverage_nn_ensemble(velocity, angle, coverage, labels, physics=..., coverage_delta=..., gamma=0.5)`. It trains the ensemble (split seed and training seed equal to the member index, 150 epochs, no early stopping), records learning curves and computes the ceilings. The result goes to `export_hdf5.export_nn_model`. The paper's ensembles come from `analysis/branching_models/train_ensemble_nn.py`.
 - **Grid model:** `coverage_kernel.coverage_model.fit_coverage_grid_model(...)`, then `export_hdf5.export_grid_model`. The paper's grid model comes from `analysis/branching_models/grid_model/train_grid_model.py`.
+- **Ceilings only:** after the change of the full-coverage endpoint on 2026-10-21, the ceilings of the stored models were recomputed with `analysis/branching_models/refit_ceilings.py`. Network weights and spline coefficients are unchanged.
 - **Impact data:** `coverage_kernel.data.load_trajectories` reads the impact files in `examples/data/` (`labelled_impacts_with_coverage/fragment_velocities_<velocity>.h5` and `starting_frames.h5`).
 
 The file format is in `docs/hdf5_schema.md`.

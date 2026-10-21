@@ -1,4 +1,4 @@
-# coverage_kernel HDF5 schema (format 1.1)
+# coverage_kernel HDF5 schema (format 1.2)
 
 One file holds one fitted model. Python writes it (`coverage_kernel.export_hdf5`) and the Python and Fortran readers load it (`coverage_kernel.load_model`, `MOD_CoverageKernel.LoadCoverageModel`).
 
@@ -7,14 +7,13 @@ Every array's shape comes from the fitted model. Nothing here is a fixed constan
 ## Root (all schemes)
 
 ```
-/format_version              string attr "1.1" (readers also accept "1.0" grid files, same layout)
+/format_version              string attr "1.2" (readers also accept "1.0" and "1.1", same layout)
 /scheme                      string attr: "grid" | "nn_ensemble"
 /n_classes                   int attr
 /n_sites                     int attr   -- number of adsorption sites of the training patch
 /zeroed_zero_index           int attr   -- class with probability 0 at coverage 0 (0-based)
 /zeroed_full_index           int attr   -- class with probability 0 at coverage n_sites (0-based);
                                           the other classes are renormalized
-/absorbing_full_index        int attr   -- unused since 2026-10-21 (Python still writes it, Fortran ignores it)
 /coverage_delta              (n_classes,) float  -- coverage change of each outcome
 /model_area_nm2              float attr (optional) -- area of the training patch, for
                                           map_adsorbate_count_to_coverage / MapAdsorbateCountToCoverage
@@ -77,3 +76,4 @@ One spline classifier of coverage per (velocity, angle) cell. The coverage blend
 - **Flags.** Flags such as `has_ceiling` are plain integers 0/1, not booleans.
 - **Array order.** Every multi-dimensional dataset is written in C order, last axis fastest (NumPy's default). The Fortran reader reads each one as a flat 1-D buffer and indexes it in C order, never into a native multi-dimensional Fortran array, which would transpose it. For layer weights, the flat (n_in, n_out) buffer reshaped to the Fortran shape (n_out, n_in) is the matrix W in output = W input + b.
 - **Version 1.1.** Version 1.1 added the `nn_ensemble` scheme and removed the former `pooled` scheme.
+- **Version 1.2.** Version 1.2 removed `absorbing_full_index`. At full coverage the adsorption probability is now set to zero and the other classes are renormalized, so no class takes it over. The readers ignore the attribute in 1.0 and 1.1 files.

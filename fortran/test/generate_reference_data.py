@@ -8,8 +8,9 @@ checks the Fortran port against:
                                         coverage range 0 to 10, so the blend region
                                         and both blend branches are exercised)
   data/grid_real.h5, data/nn_real.h5    the grid model and the coverage-weighted NN
-                                        ensemble of the paper (copied unchanged; the
-                                        grid file is format 1.0, so the reader's
+                                        ensemble of the paper (copied; the grid copy is
+                                        relabelled as format 1.1 with the former
+                                        absorbing_full_index attribute, so the reader's
                                         backward compatibility is checked too)
   data/reference_*.txt                  "coverage velocity angle p_1 .. p_K" per line,
                                         sampling and adsorbate-count cases
@@ -23,6 +24,7 @@ Class convention throughout (as in the project): 0 adsorption (+1),
 import shutil
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from coverage_kernel import coverage_model as cm
@@ -39,7 +41,7 @@ REAL_GRID = MODEL_DIR / "grid_model.h5"
 REAL_NN = MODEL_DIR / "branching_nn_ensemble_weighted.h5"
 
 N_SITES = 16
-PHYSICS = cm.CoveragePhysics(n_sites=N_SITES, zeroed_zero_index=2, zeroed_full_index=0, absorbing_full_index=2)
+PHYSICS = cm.CoveragePhysics(n_sites=N_SITES, zeroed_zero_index=2, zeroed_full_index=0)
 COVERAGE_DELTA = [1, 0, -1]
 VELOCITIES = [2000.0, 5000.0, 9000.0]
 ANGLES = [0.0, 40.0, 80.0]
@@ -137,6 +139,10 @@ if __name__ == "__main__":
             print(f"skipping {name}: {src} not found")
             continue
         shutil.copyfile(src, DATA_DIR / dst)
+        if name == "grid_real":   # an old-format file: same layout, plus the attribute 1.2 removed
+            with h5py.File(DATA_DIR / dst, "a") as f:
+                f.attrs["format_version"] = np.array("1.1", dtype="S32")
+                f.attrs["absorbing_full_index"] = 2
         dump_probs(eh.load_model(str(DATA_DIR / dst)), name, REAL_QUERY_COVERAGES, REAL_QUERY_VELOCITIES,
                    REAL_QUERY_ANGLES)
     print("reference data written to", DATA_DIR)
