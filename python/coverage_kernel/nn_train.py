@@ -12,7 +12,8 @@ set to exactly zero at coverage 0 (nn.py).
 
 fit_coverage_nn_ensemble trains the ensemble used in the paper:
   - member i uses its own random 80/20 split (split seed i) and its own
-    initialization and shuffling seed i,
+    initialization and shuffling seed i; alternatively (train_index, val_index)
+    give one split shared by all members, which then differ only by seed i,
   - fixed number of epochs, no early stopping, final weights kept,
   - Adam with a constant learning rate, mean cross-entropy loss,
   - optional coverage weighting: every training impact gets the weight
@@ -186,12 +187,16 @@ def fit_coverage_nn_ensemble(velocity, angle, coverage, labels, *, physics: Cove
                              activation="silu", lr=3e-3, batch=8192, epochs=150, n_classes=3,
                              fit_ceiling=True, ceiling_velocities=None, ceiling_angles=None, ceiling_k=3.0,
                              mc_steps=20000, mc_tail=8000, mc_seed=0, model_area_nm2=None, name="nn_ensemble",
-                             verbose=True):
+                             train_index=None, val_index=None, verbose=True):
     """Train the NN ensemble end-to-end (see module docstring).
 
     velocity, angle, coverage, labels : one entry per impact; labels in [0, n_classes).
     The O2 offset acts on physics.zeroed_zero_index. Ceiling conditions default to
     the distinct sampled velocities and angles.
+    train_index, val_index : optional shared split. If train_index is given, every member
+    trains on these impacts (and is validated on val_index; None = no validation curve)
+    instead of its own random split; members still differ by their seed (initialization
+    and batch order). val_fraction is then ignored.
 
     Returns (model, info): model is an nn.NNEnsembleCoverageModel; info holds the
     per-member learning curves, validation indices and timing.
@@ -199,14 +204,23 @@ def fit_coverage_nn_ensemble(velocity, angle, coverage, labels, *, physics: Cove
     velocity, angle = np.asarray(velocity, dtype=float), np.asarray(angle, dtype=float)
     coverage, labels = np.asarray(coverage), np.asarray(labels, dtype=np.int32)
     offset_class = physics.zeroed_zero_index
+    shared = train_index is not None
     members, curves, val_sets, rows = [], [], [], []
     for i in range(n_members):
-        tr, va = split_indices(len(labels), i, val_fraction)
+        if shared:
+            tr = np.asarray(train_index)
+            va = np.asarray(val_index) if val_index is not None else np.array([], dtype=int)
+        else:
+            tr, va = split_indices(len(labels), i, val_fraction)
         X_tr, stats = features(velocity[tr], angle[tr], coverage[tr], physics.n_sites)
-        X_va, _ = features(velocity[va], angle[va], coverage[va], physics.n_sites, stats)
+        if len(va):
+            X_va, _ = features(velocity[va], angle[va], coverage[va], physics.n_sites, stats)
+            y_va = jnp.asarray(labels[va])
+        else:
+            X_va = y_va = None
         w = coverage_weights(coverage[tr], gamma, cap) if gamma > 0 else None
         t0 = time.time()
-        model, curve = train_network(X_tr, jnp.asarray(labels[tr]), X_va, jnp.asarray(labels[va]), seed=i,
+        model, curve = train_network(X_tr, jnp.asarray(labels[tr]), X_va, y_va, seed=i,
                                      hidden=hidden, activation=activation, lr=lr, batch=batch, epochs=epochs,
                                      weights=w, n_classes=n_classes, offset_class=offset_class)
         members.append(to_numpy_mlp(model, stats, activation))
@@ -221,7 +235,8 @@ def fit_coverage_nn_ensemble(velocity, angle, coverage, labels, *, physics: Cove
     ensemble = nn.NNEnsemble(members, physics.n_sites, offset_class, physics.zeroed_zero_index)
     metadata = {"n_members": n_members, "hidden": list(hidden), "activation": activation, "learning_rate": lr,
                 "batch_size": batch, "epochs": epochs, "coverage_weighting_gamma": gamma, "coverage_weighting_cap": cap,
-                "validation_fraction": val_fraction, "split": "random, split seed = member index"}
+                "validation_fraction": (len(va) / len(labels)) if shared else val_fraction,
+                "split": "shared by all members (given)" if shared else "random, split seed = member index"}
     coverage_max = float(coverage.max())
     if fit_ceiling:
         vels = sorted(set(velocity.tolist())) if ceiling_velocities is None else list(ceiling_velocities)
