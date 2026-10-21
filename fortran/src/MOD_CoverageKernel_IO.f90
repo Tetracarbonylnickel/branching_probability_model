@@ -71,10 +71,9 @@ END IF
 IErr = 0
 
 Model%FormatVersion = H5ReadStrAttr(FileID, "format_version")
-IF (TRIM(Model%FormatVersion) /= "1.0" .AND. TRIM(Model%FormatVersion) /= "1.1" .AND. &
-    TRIM(Model%FormatVersion) /= "1.2") THEN
+IF (TRIM(Model%FormatVersion) /= "1.0" .AND. TRIM(Model%FormatVersion) /= "1.1") THEN
   WRITE(*,*) "MOD_CoverageKernel_IO: ", TRIM(FileName), " has format_version '", TRIM(Model%FormatVersion), &
-             "', this reader supports 1.0, 1.1 and 1.2"
+             "', this reader supports 1.0 and 1.1"
   ERROR STOP "MOD_CoverageKernel_IO: unsupported format_version"
 END IF
 Model%Scheme             = H5ReadStrAttr(FileID, "scheme")

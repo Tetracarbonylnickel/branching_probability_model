@@ -12,7 +12,7 @@ from coverage_kernel import load_model
 
 @pytest.fixture
 def physics():
-    return cm.CoveragePhysics(n_sites=48, zeroed_zero_index=2, zeroed_full_index=0)
+    return cm.CoveragePhysics(n_sites=48, zeroed_zero_index=2, zeroed_full_index=0, absorbing_full_index=2)
 
 
 def _toy_nn_model(physics, rng, n_members=2, hidden=(5, 4), with_ceiling=True):
@@ -97,19 +97,6 @@ def test_readers_check_version_and_scheme(physics, tmp_path):
         f.attrs["format_version"] = np.array("9.9", dtype="S32")
     with pytest.raises(ValueError):
         eh.load_nn_model(str(path))
-
-
-def test_reads_format_1_1_with_absorbing_index(physics, tmp_path):
-    """Files of format 1.1 carry absorbing_full_index (unused since 1.2); they still load."""
-    path = tmp_path / "nn.h5"
-    model = _toy_nn_model(physics, np.random.default_rng(8))
-    eh.export_nn_model(str(path), model)
-    with h5py.File(path, "a") as f:
-        assert "absorbing_full_index" not in f.attrs
-        f.attrs["format_version"] = np.array("1.1", dtype="S32")
-        f.attrs["absorbing_full_index"] = 2
-    loaded = eh.load_nn_model(str(path))
-    assert np.allclose(loaded.probs(30.0, 7000.0, 30.0), model.probs(30.0, 7000.0, 30.0), atol=1e-14)
 
 
 def test_missing_class_survives_round_trip(physics, tmp_path):

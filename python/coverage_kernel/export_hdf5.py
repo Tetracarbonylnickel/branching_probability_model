@@ -34,8 +34,8 @@ from .coverage_model import CoveragePhysics, CoverageCell, GridCoverageModel
 from .grid_classifier import AxisSpec, GridClassifier
 from . import nn
 
-FORMAT_VERSION = "1.2"                      # 1.2: absorbing_full_index removed (the full-coverage gate renormalizes)
-READABLE_VERSIONS = ("1.0", "1.1", "1.2")   # same layout; the absorbing_full_index of 1.0/1.1 files is ignored
+FORMAT_VERSION = "1.1"               # 1.1: scheme "nn_ensemble" added, scheme "pooled" removed
+READABLE_VERSIONS = ("1.0", "1.1")   # grid files written as 1.0 have the same layout
 STR_DTYPE = "S32"
 
 
@@ -63,6 +63,7 @@ def _write_physics_header(f, scheme, physics: CoveragePhysics, n_classes, covera
     f.attrs["n_sites"] = int(physics.n_sites)
     f.attrs["zeroed_zero_index"] = int(physics.zeroed_zero_index)
     f.attrs["zeroed_full_index"] = int(physics.zeroed_full_index)
+    f.attrs["absorbing_full_index"] = int(physics.absorbing_full_index)
     f.create_dataset("coverage_delta", data=np.asarray(coverage_delta, dtype=np.float64))
     if model_area_nm2 is not None:
         f.attrs["model_area_nm2"] = float(model_area_nm2)
@@ -79,6 +80,7 @@ def _read_physics_header(f, scheme):
         n_sites=int(f.attrs["n_sites"]),
         zeroed_zero_index=int(f.attrs["zeroed_zero_index"]),
         zeroed_full_index=int(f.attrs["zeroed_full_index"]),
+        absorbing_full_index=int(f.attrs["absorbing_full_index"]),
     )
     coverage_delta = f["coverage_delta"][:]
     model_area_nm2 = float(f.attrs["model_area_nm2"]) if "model_area_nm2" in f.attrs else None
