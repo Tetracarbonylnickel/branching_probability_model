@@ -18,9 +18,9 @@ Physics, for any number of outcome classes:
    the adsorption probability is handed to the absorbing class, reached at
    blend_hi (see blend_limits). Blending two valid probability vectors cannot
    leave the simplex.
-3. The far end of the blend ("ceiling") is a self-consistent Monte Carlo
-   fixed point per sampled condition: run the blended model's own coverage
-   walk and take mean + k * standard deviation of its tail (compute_ceiling).
+3. The far end of the blend ("ceiling") is a self-consistent fixed point per
+   sampled condition: mean + k * standard deviation of the stationary coverage
+   distribution of the blended model (compute_ceiling).
 
 Model wrappers (all expose probs(coverage, velocity, angle),
 probs_batch(coverages, velocity, angle) and probs_fn(velocity, angle)):
@@ -32,15 +32,15 @@ probs_batch(coverages, velocity, angle) and probs_fn(velocity, angle)):
     builds on it.
 
 Analysis helpers: run_coverage_walk (the per-impact loop a DSMC boundary
-condition runs), stationary_distribution (exact long-run coverage
-distribution of that walk) and net_flux_crossing (coverage where the
-expected coverage change per impact vanishes).
+condition runs), stationary_distribution and stationary_moments (exact
+long-run coverage distribution of that walk, its mean and standard
+deviation) and net_flux_crossing (coverage where the expected coverage
+change per impact vanishes).
 """
 
 from dataclasses import dataclass
 
 import numpy as np
-from joblib import Parallel, delayed
 
 from . import interp1d
 from .grid_classifier import fit_grid_classifier, GridClassifier
@@ -207,11 +207,6 @@ def _gated(raw_fn, physics):
     return raw
 
 
-def _ceiling_for_table(table, physics, coverage_max, coverage_delta, k, n_steps, n_tail, seed):
-    return compute_ceiling(_gated(table, physics), physics, coverage_max, coverage_delta,
-                           k=k, n_steps=n_steps, n_tail=n_tail, seed=seed)
-
-
 class CeilingCoverageModel:
     """Any raw model with the gate, the blend and a self-consistent ceiling grid.
 
@@ -232,15 +227,13 @@ class CeilingCoverageModel:
         self.model_area_nm2 = model_area_nm2
 
     @classmethod
-    def fit(cls, raw_batch, physics, coverage_max, coverage_delta, velocities, angles, *,
-            k=3.0, n_steps=20000, n_tail=8000, seed=0, n_jobs=-1, name="model"):
+    def fit(cls, raw_batch, physics, coverage_max, coverage_delta, velocities, angles, *, k=3.0, name="model"):
         """Self-consistent ceiling at every (velocity, angle) of the given axes."""
-        points = [(v, a) for v in velocities for a in angles]
-        tables = [CoverageTable(raw_batch, v, a, physics.n_sites) for v, a in points]
-        ceilings = Parallel(n_jobs=n_jobs)(
-            delayed(_ceiling_for_table)(t, physics, coverage_max, coverage_delta, k, n_steps, n_tail, seed)
-            for t in tables)
-        grid = np.array(ceilings).reshape(len(velocities), len(angles))
+        def raw_fn(v, a):
+            return lambda c: np.asarray(raw_batch(np.array([c]), v, a))[0]
+
+        grid = np.array([[compute_ceiling(raw_fn(v, a), physics, coverage_max, coverage_delta, k=k)
+                          for a in angles] for v in velocities])
         return cls(raw_batch, physics, coverage_max, [velocities, angles], grid, name=name,
                    coverage_delta=coverage_delta)
 
@@ -306,7 +299,7 @@ def map_adsorbate_count_to_coverage(n_adsorbed, element_area, model_area, xi_rou
 
 
 # --------------------------------------------------------------------------- #
-# Coverage walk, ceiling, equilibrium                                          #
+# Coverage walk, stationary distribution, ceiling                             #
 # --------------------------------------------------------------------------- #
 
 def run_coverage_walk(probs_fn, coverage_delta, n_steps, seed, start_coverage=0.0):
@@ -326,25 +319,33 @@ def run_coverage_walk(probs_fn, coverage_delta, n_steps, seed, start_coverage=0.
 
 
 def compute_ceiling(raw_probs_fn, physics: CoveragePhysics, coverage_max, coverage_delta, *,
-                    k=3.0, n_steps=20000, n_tail=8000, seed=0, max_iter=10, tol=0.05):
-    """Self-consistent blend ceiling of one condition: run the blended model's
-    coverage walk, take mean + k * std of the last n_tail steps (capped at
-    n_sites), feed it back as the next ceiling, until it changes by less than tol.
-    Starts at n_sites, the one ceiling that needs no prior estimate."""
-    ceil = physics.n_sites
-    for _ in range(max_iter):
-        def wrapped(c, ceil=ceil):
-            return blend_beyond_sampled_range(
-                raw_probs_fn, c, coverage_max, physics.n_sites,
-                physics.zeroed_full_index, physics.absorbing_full_index, ceiling=ceil)
+                    k=3.0, max_iter=200, tol=1e-6):
+    """Self-consistent blend ceiling of one condition: mean + k * standard deviation
+    of the stationary coverage distribution of the blended model (capped at
+    n_sites), fed back as the next ceiling until it changes by less than tol.
+    Starts at n_sites, the one ceiling that needs no prior estimate.
 
-        trace = run_coverage_walk(wrapped, coverage_delta, n_steps, seed)
-        tail = trace[-n_tail:]
-        new_ceil = min(physics.n_sites, tail.mean() + k * tail.std())
-        if abs(new_ceil - ceil) < tol:
-            return new_ceil
-        ceil = new_ceil
-    return ceil
+    The zero-at-zero gate is applied to raw_probs_fn here, so the ceiling belongs to
+    the model as it is evaluated (gate, then blend). The walk only visits integer
+    coverages, so raw_probs_fn is called only at 0..n_sites and at coverage_max."""
+    cache = {}
+
+    def raw(c):
+        if c not in cache:
+            cache[c] = enforce_zero_at_zero_feature(np.ravel(raw_probs_fn(c)), c, physics.zeroed_zero_index)
+        return cache[c]
+
+    coverages = np.arange(physics.n_sites + 1, dtype=float)
+    ceil = float(physics.n_sites)
+    for _ in range(max_iter):
+        P = np.array([blend_beyond_sampled_range(raw, c, coverage_max, physics.n_sites, physics.zeroed_full_index,
+                                                 physics.absorbing_full_index, ceiling=ceil) for c in coverages])
+        _, mean, std = stationary_moments(P, coverage_delta)
+        new_ceil = min(physics.n_sites, mean + k * std)
+        change, ceil = abs(new_ceil - ceil), new_ceil
+        if change < tol:
+            return ceil
+    raise RuntimeError(f"ceiling did not converge in {max_iter} iterations (last change {change:.1e})")
 
 
 def _up_down(coverage_delta):
@@ -355,21 +356,42 @@ def _up_down(coverage_delta):
 
 
 def stationary_distribution(P, coverage_delta=(1, 0, -1)):
-    """Exact stationary distribution of the coverage walk on the integer coverages
-    0..len(P)-1, where P[c] are the outcome probabilities at coverage c. The walk is
-    a birth-death chain (up with the +1 class, down with the -1 class), so
-    pi[c+1] / pi[c] = P[c, up] / P[c+1, down]. Mean coverage = pi @ arange(len(P))."""
+    """Exact stationary distribution of the coverage walk (run_coverage_walk) on the
+    integer coverages 0..len(P)-1, where P[c] are the outcome probabilities at
+    coverage c. Every impact moves the coverage by at most one, so the walk is a
+    birth-death chain (up with the +1 class, down with the -1 class) and
+    pi[c+1] / pi[c] = P[c, up] / P[c+1, down]. A down step at coverage 0 is a
+    self-loop (the walk floors the coverage at 0). The distribution ends at the
+    first coverage without an up step, which the walk never climbs past.
+    Mean coverage = pi @ arange(len(P)).
+
+    Raises ValueError where the walk would not settle into this distribution: an up
+    step into a coverage without a down step, or an up step out of the last row."""
     up_i, down_i = _up_down(coverage_delta)
     P = np.asarray(P, dtype=float)
     logpi = np.zeros(len(P))
     for c in range(len(P) - 1):
         up, down = P[c, up_i], P[c + 1, down_i]
-        if up <= 0 or down <= 0:
+        if up <= 0:
             logpi[c + 1:] = -np.inf
             break
+        if down <= 0:
+            raise ValueError(f"up step at coverage {c} but no down step at {c + 1}")
         logpi[c + 1] = logpi[c] + np.log(up) - np.log(down)
+    else:
+        if P[-1, up_i] > 0:
+            raise ValueError(f"up step at the last coverage {len(P) - 1}: the walk leaves the table")
     pi = np.exp(logpi - logpi.max())
     return pi / pi.sum()
+
+
+def stationary_moments(P, coverage_delta=(1, 0, -1)):
+    """(pi, mean, standard deviation) of the stationary coverage distribution
+    (stationary_distribution) on the integer coverages 0..len(P)-1."""
+    pi = stationary_distribution(P, coverage_delta)
+    c = np.arange(len(pi))
+    mean = float(pi @ c)
+    return pi, mean, float(np.sqrt(pi @ (c - mean) ** 2))
 
 
 def net_flux_crossing(probs_fn, coverage_delta=(1, 0, -1), c_max=24.0, n_points=2401):
@@ -393,8 +415,7 @@ def net_flux_crossing(probs_fn, coverage_delta=(1, 0, -1), c_max=24.0, n_points=
 
 def fit_coverage_grid_model(axes, event_axis_values, event_features, event_labels, terms, *,
                             n_classes, physics: CoveragePhysics, coverage_delta,
-                            C=1.0, n_jobs=1, method="pchip",
-                            ceiling_k=3.0, mc_steps=20000, mc_tail=8000, mc_seed=0, model_area_nm2=None):
+                            C=1.0, n_jobs=1, method="pchip", ceiling_k=3.0, model_area_nm2=None):
     """Fit the grid scheme end-to-end: one independent SplineClassifier per grid
     cell (fit_grid_classifier), each wrapped in a CoverageCell with its own
     coverage_max (highest coverage of the cell, column 0 of event_features) and
@@ -402,13 +423,11 @@ def fit_coverage_grid_model(axes, event_axis_values, event_features, event_label
     raw_grid = fit_grid_classifier(axes, event_axis_values, event_features, event_labels, terms,
                                    n_classes=n_classes, C=C, n_jobs=n_jobs, method=method)
 
-    def _wrap(idx_clf):
-        idx, clf = idx_clf
+    def _wrap(clf):
         coverage_max = float(clf.raw_feature_ranges[0, 1])
-        ceiling = compute_ceiling(clf.eval, physics, coverage_max, coverage_delta,
-                                  k=ceiling_k, n_steps=mc_steps, n_tail=mc_tail, seed=mc_seed)
-        return idx, CoverageCell(clf, physics, coverage_max, ceiling)
+        return CoverageCell(clf, physics, coverage_max,
+                            compute_ceiling(clf.eval, physics, coverage_max, coverage_delta, k=ceiling_k))
 
-    results = Parallel(n_jobs=n_jobs)(delayed(_wrap)(item) for item in raw_grid.cell_classifiers.items())
-    grid = GridClassifier(raw_grid.axes, dict(results), n_classes, method=method)
+    cells = {idx: _wrap(clf) for idx, clf in raw_grid.cell_classifiers.items()}
+    grid = GridClassifier(raw_grid.axes, cells, n_classes, method=method)
     return GridCoverageModel(grid, physics, coverage_delta=coverage_delta, model_area_nm2=model_area_nm2)

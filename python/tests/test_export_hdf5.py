@@ -42,8 +42,7 @@ def _toy_grid_model(physics, seed):
     axes = [gc.AxisSpec(np.array(velocities), edge_policy="linear_extrapolate"),
             gc.AxisSpec(np.array(angles), edge_policy="clip")]
     return cm.fit_coverage_grid_model(axes, event_axis_values, coverage, labels, [sc.SplineTerm(0, n_knots=4, degree=2)],
-                                      n_classes=3, physics=physics, coverage_delta=[1, 0, -1],
-                                      mc_steps=1000, mc_tail=300, model_area_nm2=3.179)
+                                      n_classes=3, physics=physics, coverage_delta=[1, 0, -1], model_area_nm2=3.179)
 
 
 def test_grid_round_trip(physics, tmp_path):

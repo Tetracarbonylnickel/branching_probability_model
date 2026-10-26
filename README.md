@@ -25,7 +25,7 @@ The package holds two model types. Both carry the same coverage physics (next se
 
 - **No O₂ at zero coverage.** The O₂ desorption probability is exactly 0 at c = 0, and the other two are renormalized.
 - **Blend beyond the sampled coverage.** The training data reach coverage 16. Each fitted model is used as is up to that highest sampled coverage. Beyond it, the probabilities blend linearly toward the endpoint without adsorption, where the adsorption probability is handed to O₂ desorption. The reason: an O atom that can no longer adsorb meets adsorbed O atoms and recombines with one of them, and the impact data show this trend. In all 30 sampled conditions (5000 to 9319 m/s), O desorption takes a smaller share of the non-adsorbing outcomes at high coverage than at low coverage (median 0.64 at coverage 0 to 2, 0.12 at 13 to 16). Renormalizing O and O₂ desorption instead would freeze that share at its value at coverage 16. The endpoint is reached at the ceiling of the condition. If the ceiling lies at or below 16, the switch is immediate above 16.
-- **Self-consistent ceiling.** The ceiling of a condition is the mean plus 3 standard deviations of the coverage in that condition's own coverage walk (20000 impacts, last 8000), iterated until it is stable. The networks have one ceiling per sampled (velocity, angle), interpolated linearly in between. The grid model has one per cell.
+- **Self-consistent ceiling.** The ceiling of a condition is the mean plus 3 standard deviations of the stationary coverage distribution of that condition's coverage walk, iterated from 48 until it changes by less than 10⁻⁶. Every impact changes the coverage by at most one O atom, so the walk is a birth-death chain and its stationary distribution is exact without simulating it: π(c+1)/π(c) = p_ads(c)/p_O₂(c+1) (`stationary_distribution`). The networks have one ceiling per sampled (velocity, angle), interpolated linearly in between. The grid model has one per cell.
 
 The blend matters only in two cases: a condition whose equilibrium lies near 16 (normal incidence), or a surface element whose coverage was raised by other incidence conditions. A coverage walk at one fixed condition rarely leaves the sampled range.
 
@@ -43,7 +43,7 @@ Optional extras are `train` (JAX, Flax and Optax, for network training) and `dat
 
 ```python
 from coverage_kernel import load_model
-from coverage_kernel.coverage_model import sample_outcome, run_coverage_walk, stationary_distribution
+from coverage_kernel.coverage_model import sample_outcome, run_coverage_walk, stationary_moments
 
 model = load_model("examples/data/models/branching_nn_ensemble_weighted.h5")   # or examples/data/models/grid_model.h5
 p = model.probs(6.0, 7923.9, 40.0)               # (coverage, velocity in m/s, angle in degrees) -> 3 probabilities
@@ -53,6 +53,9 @@ k, _ = sample_outcome(p, xi)                     # xi in [0, 1) from the caller'
 coverage += model.coverage_delta[k]
 
 trace = run_coverage_walk(model.probs_fn(7923.9, 40.0), model.coverage_delta, n_steps=20000, seed=0)
+
+P = model.probs_batch(range(49), 7923.9, 40.0)   # the walk only visits whole coverages
+pi, mean, std = stationary_moments(P, model.coverage_delta)   # exact long-run distribution of the walk
 ```
 
 `examples/python/coverage_walk.py` runs this end to end. It loads both paper models, prints probabilities with the network spread, and samples single impacts. For a velocity and angle sweep it computes the zero crossing of the net O flux, the exact long-run coverage average and a Monte Carlo walk.

@@ -123,14 +123,54 @@ def test_run_coverage_walk_bounded(physics):
     assert trace.max() <= physics.n_sites + 1e-6
 
 
-def test_compute_ceiling_converges_and_is_bounded(physics):
-    def raw(c):
-        p = np.array([max(0.6 - 0.03 * c, 0.05), 0.1, 0.3 + 0.03 * c])
-        return p / p.sum()
+def _raw_low(c):
+    """Rate-balance coverage 5: ceiling below the highest sampled coverage (16).
+    O2 desorption does not vanish at coverage 0 (compute_ceiling must gate it)."""
+    p = np.array([max(0.6 - 0.03 * c, 0.05), 0.1, 0.3 + 0.03 * c])
+    return p / p.sum()
 
-    ceiling = cm.compute_ceiling(raw, physics, coverage_max=16, coverage_delta=[1, 0, -1],
-                                  n_steps=4000, n_tail=1000, seed=0)
-    assert 0 < ceiling <= physics.n_sites
+
+def _raw_high(c):
+    """Rate-balance coverage 14: ceiling inside the blend beyond 16."""
+    return np.array([0.75 - 0.02 * c, 0.2 - 0.01 * c, 0.05 + 0.03 * c])
+
+
+def _gated(raw, physics):
+    return lambda c: cm.enforce_zero_at_zero_feature(raw(c), c, physics.zeroed_zero_index)
+
+
+def _blended_table(raw, physics, ceiling, trusted_max=16):
+    return np.array([cm.blend_beyond_sampled_range(raw, float(c), trusted_max, physics.n_sites,
+                                                   physics.zeroed_full_index, physics.absorbing_full_index,
+                                                   ceiling=ceiling) for c in range(physics.n_sites + 1)])
+
+
+@pytest.mark.parametrize("raw, above_trusted_max", [(_raw_low, False), (_raw_high, True)])
+def test_compute_ceiling_is_self_consistent(physics, raw, above_trusted_max):
+    """The ceiling is mean + 3 standard deviations of the stationary distribution of
+    the gated, blended model at that very ceiling."""
+    ceiling = cm.compute_ceiling(raw, physics, coverage_max=16, coverage_delta=[1, 0, -1])
+    assert (ceiling > 16) == above_trusted_max
+    P = _blended_table(_gated(raw, physics), physics, ceiling)
+    _, mean, std = cm.stationary_moments(P, [1, 0, -1])
+    assert abs(mean + 3 * std - ceiling) < 1e-6
+    if not above_trusted_max:
+        assert P[17, 0] == 0.0   # no adsorption right above the highest sampled coverage
+
+
+def test_compute_ceiling_applies_zero_at_zero_gate(physics):
+    assert _raw_low(0)[2] > 0
+    kw = dict(coverage_max=16, coverage_delta=[1, 0, -1])
+    assert cm.compute_ceiling(_raw_low, physics, **kw) == cm.compute_ceiling(_gated(_raw_low, physics), physics, **kw)
+
+
+def test_compute_ceiling_matches_monte_carlo_walk(physics):
+    """mean + 3 standard deviations of a long walk at the closed-form ceiling
+    reproduce that ceiling (the Monte Carlo definition used before)."""
+    ceiling = cm.compute_ceiling(_raw_high, physics, coverage_max=16, coverage_delta=[1, 0, -1])
+    P = _blended_table(_gated(_raw_high, physics), physics, ceiling)
+    trace = cm.run_coverage_walk(lambda c: P[int(c)], [1, 0, -1], n_steps=200000, seed=5)[2000:]
+    assert abs(trace.mean() + 3 * trace.std() - ceiling) < 0.4
 
 
 def test_fit_coverage_grid_model_end_to_end(physics):
@@ -148,8 +188,7 @@ def test_fit_coverage_grid_model_end_to_end(physics):
     model = cm.fit_coverage_grid_model(
         [velocities, angles], event_axis_values, coverage, labels,
         [sc.SplineTerm(0, n_knots=4, degree=2)],
-        n_classes=3, physics=physics, coverage_delta=[1, 0, -1],
-        mc_steps=1500, mc_tail=400)
+        n_classes=3, physics=physics, coverage_delta=[1, 0, -1])
 
     probs = model.probs(5.0, 4000.0, 30.0)
     assert abs(probs.sum() - 1.0) < 1e-9
@@ -172,6 +211,76 @@ def test_stationary_distribution_matches_long_walk():
     trace = cm.run_coverage_walk(probs_fn, [1, 0, -1], n_steps=200000, seed=3)
     assert abs(trace[1000:].mean() - exact_mean) < 0.05
     assert abs(pi.sum() - 1.0) < 1e-12
+
+
+def _random_gated_chain(rng, n=49):
+    """Random outcome probabilities with both gates: no O2 desorption at coverage 0,
+    no adsorption from a random coverage K on (handed to O2 desorption)."""
+    P = rng.dirichlet([1, 1, 1], size=n)
+    P[0, 2] = 0.0
+    P[0] /= P[0].sum()
+    K = rng.integers(5, n)
+    P[K:, 2] += P[K:, 0]
+    P[K:, 0] = 0.0
+    return P
+
+
+def test_stationary_distribution_matches_transition_matrix():
+    """Closed form is stationary under the full transition matrix (pi T = pi, no
+    birth-death assumption) and equals its stationary vector from a linear solve,
+    within the solve's error bound (it loses digits for slowly mixing random chains,
+    condition numbers up to ~1e11; the closed form is a product of ratios)."""
+    rng = np.random.default_rng(11)
+    for _ in range(200):
+        P = _random_gated_chain(rng)
+        n = len(P)
+        T = np.zeros((n, n))
+        for c in range(n):
+            T[c, min(c + 1, n - 1)] += P[c, 0]
+            T[c, c] += P[c, 1]
+            T[c, max(c - 1, 0)] += P[c, 2]
+        pi = cm.stationary_distribution(P, [1, 0, -1])
+        assert np.abs(pi @ T - pi).max() < 1e-15 and abs(pi.sum() - 1) < 1e-14
+        A = T.T - np.eye(n)
+        A[-1] = 1.0
+        b = np.zeros(n); b[-1] = 1.0
+        assert np.abs(pi - np.linalg.solve(A, b)).max() < 1e-15 * np.linalg.cond(A)
+
+
+def test_stationary_net_flux_vanishes():
+    """sum_c pi(c) J(c) = 0: on average the coverage does not change."""
+    rng = np.random.default_rng(12)
+    for _ in range(200):
+        P = _random_gated_chain(rng)
+        pi = cm.stationary_distribution(P, [1, 0, -1])
+        assert abs(pi @ (P[:, 0] - P[:, 2])) < 1e-12
+
+
+def test_linear_net_flux_gives_mean_at_crossing():
+    """For a net flux linear in the coverage, the stationary mean is the rate-balance
+    coverage exactly, although the O desorption probability varies with coverage."""
+    c = np.arange(49.0)
+    p_ads = np.where(c <= 24, 0.5 - 0.5 * c / 24, 0.0)
+    p_o2 = np.where(c <= 24, 0.7 * c / 24, 0.7)   # net flux 0.5 - 0.05 c up to 24, zero at 10
+    P = np.column_stack([p_ads, 1 - p_ads - p_o2, p_o2])
+    _, mean, std = cm.stationary_moments(P, [1, 0, -1])
+    assert abs(mean - 10.0) < 1e-10
+    assert std > 1.0
+
+
+def test_stationary_distribution_rejects_walks_that_do_not_settle():
+    P = np.tile([0.5, 0.2, 0.3], (10, 1))
+    P[0] = [0.7, 0.3, 0.0]
+    P[-1] = [0.0, 0.5, 0.5]
+    cm.stationary_distribution(P, [1, 0, -1])
+    no_down = P.copy()
+    no_down[5] = [0.5, 0.5, 0.0]      # up step at 4, no way back down from 5
+    with pytest.raises(ValueError):
+        cm.stationary_distribution(no_down, [1, 0, -1])
+    leaves = P.copy()
+    leaves[-1] = [0.2, 0.4, 0.4]      # up step out of the last row
+    with pytest.raises(ValueError):
+        cm.stationary_distribution(leaves, [1, 0, -1])
 
 
 def test_stationary_distribution_rejects_other_coverage_changes():

@@ -85,10 +85,11 @@ def test_coverage_model_members_share_ceiling(physics):
 def test_fit_ceiling(physics):
     rng = np.random.default_rng(4)
     ens = nn.NNEnsemble([_member(rng)], 48, offset_class=2)
-    model = nn.NNEnsembleCoverageModel.fit_ceiling(ens, physics, 16.0, [1, 0, -1], [5000.0, 9000.0], [0.0, 80.0],
-                                                   n_steps=1500, n_tail=500, n_jobs=1)
+    model = nn.NNEnsembleCoverageModel.fit_ceiling(ens, physics, 16.0, [1, 0, -1], [5000.0, 9000.0], [0.0, 80.0])
     assert model.ceiling_grid.shape == (2, 2)
     assert np.all((model.ceiling_grid > 0) & (model.ceiling_grid <= 48))
+    raw = lambda c: ens.probs_batch(np.array([c]), 9000.0, 80.0)[0]
+    assert model.ceiling_grid[1, 1] == cm.compute_ceiling(raw, physics, 16.0, [1, 0, -1])
 
 
 def test_jax_training_matches_numpy_inference(physics):

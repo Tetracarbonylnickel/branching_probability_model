@@ -70,8 +70,7 @@ def build_grid_model():
             gc.AxisSpec(np.array(ANGLES), edge_policy="clip")]
     return cm.fit_coverage_grid_model(axes, np.column_stack([velocity, angle]), coverage, labels,
                                       [sc.SplineTerm(0, n_knots=5, degree=2)], n_classes=3, physics=PHYSICS,
-                                      coverage_delta=COVERAGE_DELTA, mc_steps=4000, mc_tail=1000, mc_seed=7,
-                                      method="pchip", model_area_nm2=3.5)
+                                      coverage_delta=COVERAGE_DELTA, method="pchip", model_area_nm2=3.5)
 
 
 def build_nn_model():

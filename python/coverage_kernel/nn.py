@@ -152,11 +152,10 @@ class NNEnsembleCoverageModel(CeilingCoverageModel):
 
     @classmethod
     def fit_ceiling(cls, ensemble, physics, coverage_max, coverage_delta, velocities, angles, *,
-                    k=3.0, n_steps=20000, n_tail=8000, seed=0, n_jobs=-1, model_area_nm2=None,
-                    name="nn_ensemble", metadata=None):
+                    k=3.0, model_area_nm2=None, name="nn_ensemble", metadata=None):
         """Wrap a trained ensemble and compute its self-consistent ceiling at every
         sampled (velocity, angle) condition (see CeilingCoverageModel.fit)."""
         base = CeilingCoverageModel.fit(ensemble, physics, coverage_max, coverage_delta, velocities, angles,
-                                        k=k, n_steps=n_steps, n_tail=n_tail, seed=seed, n_jobs=n_jobs, name=name)
+                                        k=k, name=name)
         return cls(ensemble, physics, coverage_max, base.ceiling_axes, base.ceiling_grid,
                    coverage_delta=coverage_delta, model_area_nm2=model_area_nm2, name=name, metadata=metadata)

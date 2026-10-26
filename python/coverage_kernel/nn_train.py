@@ -186,8 +186,7 @@ def fit_coverage_nn_ensemble(velocity, angle, coverage, labels, *, physics: Cove
                              n_members=8, val_fraction=0.2, gamma=0.0, cap=20.0, hidden=(64, 64, 64),
                              activation="silu", lr=3e-3, batch=8192, epochs=150, n_classes=3,
                              fit_ceiling=True, ceiling_velocities=None, ceiling_angles=None, ceiling_k=3.0,
-                             mc_steps=20000, mc_tail=8000, mc_seed=0, model_area_nm2=None, name="nn_ensemble",
-                             train_index=None, val_index=None, verbose=True):
+                             model_area_nm2=None, name="nn_ensemble", train_index=None, val_index=None, verbose=True):
     """Train the NN ensemble end-to-end (see module docstring).
 
     velocity, angle, coverage, labels : one entry per impact; labels in [0, n_classes).
@@ -242,8 +241,8 @@ def fit_coverage_nn_ensemble(velocity, angle, coverage, labels, *, physics: Cove
         vels = sorted(set(velocity.tolist())) if ceiling_velocities is None else list(ceiling_velocities)
         angs = sorted(set(angle.tolist())) if ceiling_angles is None else list(ceiling_angles)
         model = nn.NNEnsembleCoverageModel.fit_ceiling(ensemble, physics, coverage_max, coverage_delta, vels, angs,
-                                                       k=ceiling_k, n_steps=mc_steps, n_tail=mc_tail, seed=mc_seed,
-                                                       model_area_nm2=model_area_nm2, name=name, metadata=metadata)
+                                                       k=ceiling_k, model_area_nm2=model_area_nm2, name=name,
+                                                       metadata=metadata)
     else:
         model = nn.NNEnsembleCoverageModel(ensemble, physics, coverage_max, None, None, coverage_delta=coverage_delta,
                                            model_area_nm2=model_area_nm2, name=name, metadata=metadata)
