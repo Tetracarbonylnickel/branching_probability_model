@@ -25,18 +25,18 @@
 !> adsorbed atoms on the model's training patch.
 !>
 !> Every index in the API is 1-based; the 0-based -> 1-based conversion of
-!> the file happens once, in MOD_CoverageKernel_IO. No procedure here passes
+!> the file happens once, in MOD_BranchingProbabilityModel_IO. No procedure here passes
 !> an internal procedure as an argument, so no executable-stack trampolines
 !> are generated.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel
+MODULE MOD_BranchingProbabilityModel
 ! MODULES
-USE MOD_CoverageKernel_Types,      ONLY: wp, t_CoverageModel, t_GridCell
-USE MOD_CoverageKernel_IO,         ONLY: ReadCoverageModelHDF5
-USE MOD_CoverageKernel_Classifier, ONLY: EvalSplineClassifier
-USE MOD_CoverageKernel_Grid,       ONLY: EvalGridModel
-USE MOD_CoverageKernel_Interp1D,   ONLY: MultilinearClipped
-USE MOD_CoverageKernel_MLP,        ONLY: EvalMLP
+USE MOD_BranchingProbabilityModel_Types,      ONLY: wp, t_CoverageModel, t_GridCell
+USE MOD_BranchingProbabilityModel_IO,         ONLY: ReadCoverageModelHDF5
+USE MOD_BranchingProbabilityModel_Classifier, ONLY: EvalSplineClassifier
+USE MOD_BranchingProbabilityModel_Grid,       ONLY: EvalGridModel
+USE MOD_BranchingProbabilityModel_Interp1D,   ONLY: MultilinearClipped
+USE MOD_BranchingProbabilityModel_MLP,        ONLY: EvalMLP
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -67,21 +67,21 @@ CALL ReadCoverageModelHDF5(FileName, Model, LocalIErr)
 IF (PRESENT(IErr)) IErr = LocalIErr
 IF (LocalIErr /= 0) THEN
   IF (PRESENT(IErr)) RETURN
-  WRITE(*,*) "MOD_CoverageKernel: cannot open coverage model file ", TRIM(FileName)
-  ERROR STOP "MOD_CoverageKernel: LoadCoverageModel failed (see message above)"
+  WRITE(*,*) "MOD_BranchingProbabilityModel: cannot open coverage model file ", TRIM(FileName)
+  ERROR STOP "MOD_BranchingProbabilityModel: LoadCoverageModel failed (see message above)"
 END IF
 
 ! the domain layer evaluates models of (coverage, velocity, angle)
 SELECT CASE (TRIM(Model%Scheme))
 CASE ("grid")
-  IF (Model%Grid%NAxes /= 2) ERROR STOP "MOD_CoverageKernel: grid model must have 2 axes (velocity, angle)"
+  IF (Model%Grid%NAxes /= 2) ERROR STOP "MOD_BranchingProbabilityModel: grid model must have 2 axes (velocity, angle)"
 CASE ("nn_ensemble")
   DO m = 1, Model%NN%NMembers
     IF (SIZE(Model%NN%Members(m)%InputMean) /= 2) &
-      ERROR STOP "MOD_CoverageKernel: networks must have 2 conditioning inputs (velocity, angle)"
+      ERROR STOP "MOD_BranchingProbabilityModel: networks must have 2 conditioning inputs (velocity, angle)"
   END DO
   IF (Model%NN%HasCeiling .AND. Model%NN%NCeilingAxes /= 2) &
-    ERROR STOP "MOD_CoverageKernel: NN ceiling grid must have 2 axes (velocity, angle)"
+    ERROR STOP "MOD_BranchingProbabilityModel: NN ceiling grid must have 2 axes (velocity, angle)"
 END SELECT
 END SUBROUTINE LoadCoverageModel
 
@@ -110,7 +110,7 @@ CASE ("grid")
   Probs = EvalGridModel(Model, Model%Grid%Axes, Model%Grid%Shape, Model%Grid%InterpMethod, Coverage, &
                         [Velocity, Angle], GridCellLeaf, Model%NClasses)
 CASE DEFAULT
-  ERROR STOP "MOD_CoverageKernel: unknown model scheme (expected 'grid' or 'nn_ensemble')"
+  ERROR STOP "MOD_BranchingProbabilityModel: unknown model scheme (expected 'grid' or 'nn_ensemble')"
 END SELECT
 END SUBROUTINE EvalCoverageProbs
 
@@ -151,7 +151,7 @@ REAL(wp) :: LocalCoverageReal, Frac
 INTEGER  :: FloorVal
 !----------------------------------------------------------------------------------------------------------------------------
 IF (.NOT. Model%HasModelArea) &
-  ERROR STOP "MOD_CoverageKernel: MapAdsorbateCountToCoverage requires a model exported with model_area_nm2"
+  ERROR STOP "MOD_BranchingProbabilityModel: MapAdsorbateCountToCoverage requires a model exported with model_area_nm2"
 LocalCoverageReal = AdsorbateCount / ElementArea * Model%ModelAreaNm2
 FloorVal = FLOOR(LocalCoverageReal)
 Frac = LocalCoverageReal - REAL(FloorVal, wp)
@@ -305,7 +305,7 @@ Probs = Probs / REAL(Model%NN%NMembers, wp)
 END FUNCTION NNRawProbs
 
 !==================================================================================================================================
-!> Grid scheme leaf evaluator (MOD_CoverageKernel_Grid's CellEvalInterface):
+!> Grid scheme leaf evaluator (MOD_BranchingProbabilityModel_Grid's CellEvalInterface):
 !> the cell's own classifier with the zero-at-zero gate, blended with the
 !> cell's own CoverageMax/Ceiling -- blend per cell, then interpolation
 !> across cells, as coverage_model.py's CoverageCell.
@@ -342,4 +342,4 @@ Probs = EvalSplineClassifier(Cell%Classifier, [FeatureValue])
 Probs = EnforceZeroAtZeroFeature(Probs, FeatureValue, ZeroedZeroIndex)
 END FUNCTION GridCellRaw
 
-END MODULE MOD_CoverageKernel
+END MODULE MOD_BranchingProbabilityModel

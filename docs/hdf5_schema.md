@@ -1,6 +1,6 @@
-# coverage_kernel HDF5 schema (format 1.1)
+# branching_probability_model HDF5 schema (format 1.1)
 
-One file holds one fitted model. Python writes it (`coverage_kernel.export_hdf5`) and the Python and Fortran readers load it (`coverage_kernel.load_model`, `MOD_CoverageKernel.LoadCoverageModel`).
+One file holds one fitted model. Python writes it (`branching_probability_model.export_hdf5`) and the Python and Fortran readers load it (`branching_probability_model.load_model`, `MOD_BranchingProbabilityModel.LoadCoverageModel`).
 
 Every array's shape comes from the fitted model. Nothing here is a fixed constant, and the Fortran reader allocates from what it reads.
 

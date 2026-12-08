@@ -10,7 +10,7 @@
 !>
 !> The physics of *what* CellEval computes (the coverage blend/gate, using
 !> each cell's own CoverageMax/Ceiling) is supplied by the domain layer
-!> (MOD_CoverageKernel), exactly the way grid_classifier.py's
+!> (MOD_BranchingProbabilityModel), exactly the way grid_classifier.py's
 !> GridClassifier.eval calls whatever .eval(feature) the object stored in
 !> cell_classifiers happens to implement (there, a CoverageCell; here, an
 !> internal procedure passed in as a PROCEDURE dummy argument) -- keeping
@@ -22,10 +22,10 @@
 !> "pchip") -- never the whole grid. Tensor-product interpolation across
 !> NAxes dimensions is done by recursively collapsing one axis at a time.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_Grid
+MODULE MOD_BranchingProbabilityModel_Grid
 ! MODULES
-USE MOD_CoverageKernel_Types,    ONLY: wp, t_GridAxis, t_CoverageModel
-USE MOD_CoverageKernel_Interp1D, ONLY: LocalWindow, LinearEvalWindowVec, PchipEvalWindowVec, FlatIndexCOrder
+USE MOD_BranchingProbabilityModel_Types,    ONLY: wp, t_GridAxis, t_CoverageModel
+USE MOD_BranchingProbabilityModel_Interp1D, ONLY: LocalWindow, LinearEvalWindowVec, PchipEvalWindowVec, FlatIndexCOrder
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ CASE ("linear_extrapolate")
     EffMethod = "linear"
   END IF
 CASE DEFAULT
-  ERROR STOP "MOD_CoverageKernel_Grid: unknown axis edge_policy"
+  ERROR STOP "MOD_BranchingProbabilityModel_Grid: unknown axis edge_policy"
 END SELECT
 
 IF (SIZE(Grid1D) == 1) THEN
@@ -158,4 +158,4 @@ ELSE
 END IF
 END FUNCTION EvalGridRecursive
 
-END MODULE MOD_CoverageKernel_Grid
+END MODULE MOD_BranchingProbabilityModel_Grid

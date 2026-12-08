@@ -1,4 +1,4 @@
-# coverage_kernel
+# branching_probability_model
 
 Coverage-dependent branching probabilities for atomic oxygen hitting a surface, as a gas-surface boundary condition for direct simulation Monte Carlo (DSMC), for example in PICLas.
 
@@ -37,13 +37,13 @@ pip install -e ".[test]" --config-settings editable_mode=compat
 pytest
 ```
 
-Optional extras are `train` (JAX, Flax and Optax, for network training) and `data` (pandas and znh5md, for reading the impact data). The `compat` editable mode puts `python/` on the import path. Without it, a Python session started in the repository root resolves `coverage_kernel` to the outer folder of the same name, and imports fail.
+Optional extras are `train` (JAX, Flax and Optax, for network training) and `data` (pandas and znh5md, for reading the impact data). The `compat` editable mode puts `python/` on the import path. Without it, a Python session started in the repository root resolves `branching_probability_model` to the outer folder of the same name, and imports fail.
 
 ## Quickstart (Python)
 
 ```python
-from coverage_kernel import load_model
-from coverage_kernel.coverage_model import sample_outcome, run_coverage_walk, stationary_moments
+from branching_probability_model import load_model
+from branching_probability_model.coverage_model import sample_outcome, run_coverage_walk, stationary_moments
 
 model = load_model("examples/data/models/branching_nn_ensemble_weighted.h5")   # or examples/data/models/grid_model.h5
 p = model.probs(6.0, 7923.9, 40.0)               # (coverage, velocity in m/s, angle in degrees) -> 3 probabilities
@@ -62,9 +62,9 @@ pi, mean, std = stationary_moments(P, model.coverage_delta)   # exact long-run d
 
 ## Training
 
-- **Networks:** `coverage_kernel.nn_train.fit_coverage_nn_ensemble(velocity, angle, coverage, labels, physics=..., coverage_delta=..., gamma=0.5)`. It trains the ensemble (split seed and training seed equal to the member index, 150 epochs, no early stopping), records learning curves and computes the ceilings. The result goes to `export_hdf5.export_nn_model`. The paper's ensembles come from `analysis/branching_models/train_ensemble_nn.py`.
-- **Grid model:** `coverage_kernel.coverage_model.fit_coverage_grid_model(...)`, then `export_hdf5.export_grid_model`. The paper's grid model comes from `analysis/branching_models/grid_model/train_grid_model.py`.
-- **Impact data:** `coverage_kernel.data.load_trajectories` reads the impact files in `examples/data/` (`labelled_impacts_with_coverage/fragment_velocities_<velocity>.h5` and `starting_frames.h5`).
+- **Networks:** `branching_probability_model.nn_train.fit_coverage_nn_ensemble(velocity, angle, coverage, labels, physics=..., coverage_delta=..., gamma=0.5)`. It trains the ensemble (split seed and training seed equal to the member index, 150 epochs, no early stopping), records learning curves and computes the ceilings. The result goes to `export_hdf5.export_nn_model`. The paper's ensembles come from `analysis/branching_models/train_ensemble_nn.py`.
+- **Grid model:** `branching_probability_model.coverage_model.fit_coverage_grid_model(...)`, then `export_hdf5.export_grid_model`. The paper's grid model comes from `analysis/branching_models/grid_model/train_grid_model.py`.
+- **Impact data:** `branching_probability_model.data.load_trajectories` reads the impact files in `examples/data/` (`labelled_impacts_with_coverage/fragment_velocities_<velocity>.h5` and `starting_frames.h5`).
 
 The file format is in `docs/hdf5_schema.md`.
 
@@ -72,21 +72,21 @@ The file format is in `docs/hdf5_schema.md`.
 
 ### Building and testing
 
-You need a Fortran 2008 compiler and HDF5 with Fortran bindings. On this machine, the conda environment `coverage_kernel_fortran` has both.
+You need a Fortran 2008 compiler and HDF5 with Fortran bindings. On this machine, the conda environment `branching_probability_model_fortran` has both.
 
 ```
 cd fortran
 cmake -S . -B build && cmake --build build
 python test/generate_reference_data.py          # synthetic models + the paper's grid model and weighted ensemble
-cd test && ../build/test_coverage_kernel         # Fortran vs Python, tolerance 1e-9
+cd test && ../build/test_branching_probability_model         # Fortran vs Python, tolerance 1e-9
 ```
 
 `examples/fortran/monte_carlo_walk.f90` runs the coverage walk of the Python example through the public API. It writes `walk_sweep_fortran.csv`, and `python examples/python/coverage_walk.py --compare` checks it against the Python results.
 
-### Public API (`MOD_CoverageKernel`)
+### Public API (`MOD_BranchingProbabilityModel`)
 
 ```fortran
-USE MOD_CoverageKernel
+USE MOD_BranchingProbabilityModel
 TYPE(t_CoverageModel) :: Model
 CALL LoadCoverageModel("branching_nn_ensemble_weighted.h5", Model)   ! optional IErr: 1 missing file, 2 not HDF5
 
@@ -111,28 +111,28 @@ LocalCoverage = MapAdsorbateCountToCoverage(Model, AdsorbateCount, ElementArea_n
 ### Module layout
 
 ```
-MOD_CoverageKernel_Types       derived types (t_CoverageModel, t_NNModel, t_MLP, t_GridModel, t_SplineClassifier, ...)
-MOD_CoverageKernel_BSpline     B-spline basis (grid scheme)
-MOD_CoverageKernel_Interp1D    local PCHIP/linear interpolation, multilinear ceiling interpolation
-MOD_CoverageKernel_Classifier  spline-logistic classifier (grid cells)
-MOD_CoverageKernel_MLP         dense feed-forward network
-MOD_CoverageKernel_Grid        local-stencil interpolation across grid cells
-MOD_CoverageKernel_IO          HDF5 reader
-MOD_CoverageKernel             coverage physics + public API (the only module a caller uses)
+MOD_BranchingProbabilityModel_Types       derived types (t_CoverageModel, t_NNModel, t_MLP, t_GridModel, t_SplineClassifier, ...)
+MOD_BranchingProbabilityModel_BSpline     B-spline basis (grid scheme)
+MOD_BranchingProbabilityModel_Interp1D    local PCHIP/linear interpolation, multilinear ceiling interpolation
+MOD_BranchingProbabilityModel_Classifier  spline-logistic classifier (grid cells)
+MOD_BranchingProbabilityModel_MLP         dense feed-forward network
+MOD_BranchingProbabilityModel_Grid        local-stencil interpolation across grid cells
+MOD_BranchingProbabilityModel_IO          HDF5 reader
+MOD_BranchingProbabilityModel             coverage physics + public API (the only module a caller uses)
 ```
 
 ## Directory layout
 
 ```
-python/coverage_kernel/   nn.py (network inference), nn_train.py (training), coverage_model.py (coverage physics,
-                          walk, stationary distribution, crossing), grid_classifier.py + spline_classifier.py +
-                          bspline.py + interp1d.py (grid scheme), export_hdf5.py (files), data.py (impact data)
-python/tests/             pytest suite
-fortran/                  Fortran port, CMake build, Fortran-vs-Python test
-examples/                 coverage_walk.py (Python) and monte_carlo_walk.f90 (Fortran)
-examples/data/            models/ (the paper's weighted NN ensemble and grid model), the impact data
-                          (labelled_impacts_with_coverage/) and the starting structures (starting_frames.h5)
-docs/hdf5_schema.md       file format
+python/branching_probability_model/   nn.py (network inference), nn_train.py (training), coverage_model.py (coverage physics,
+                                      walk, stationary distribution, crossing), grid_classifier.py + spline_classifier.py +
+                                      bspline.py + interp1d.py (grid scheme), export_hdf5.py (files), data.py (impact data)
+python/tests/                         pytest suite
+fortran/                              Fortran port, CMake build, Fortran-vs-Python test
+examples/                             coverage_walk.py (Python) and monte_carlo_walk.f90 (Fortran)
+examples/data/                        models/ (the paper's weighted NN ensemble and grid model), the impact data
+                                      (labelled_impacts_with_coverage/) and the starting structures (starting_frames.h5)
+docs/hdf5_schema.md                   file format
 ```
 
 ## Validity and limitations

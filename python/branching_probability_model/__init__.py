@@ -1,6 +1,6 @@
-"""coverage_kernel: coverage-dependent branching-probability models for DSMC gas-surface boundary conditions.
+"""branching_probability_model: coverage-dependent branching-probability models for DSMC gas-surface boundary conditions.
 
-    from coverage_kernel import load_model
+    from branching_probability_model import load_model
     model = load_model("branching_nn_ensemble_weighted.h5")
     p = model.probs(coverage, velocity, angle)
 

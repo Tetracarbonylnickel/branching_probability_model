@@ -40,7 +40,7 @@ try:
     import optax
     from flax import nnx
 except ImportError as exc:  # pragma: no cover
-    raise ImportError("coverage_kernel.nn_train needs jax, flax and optax: pip install -e .[train]") from exc
+    raise ImportError("branching_probability_model.nn_train needs jax, flax and optax: pip install -e .[train]") from exc
 
 from . import nn
 from .coverage_model import CoveragePhysics

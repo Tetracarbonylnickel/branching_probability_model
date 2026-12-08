@@ -1,6 +1,6 @@
 !==================================================================================================================================
 !> Worked integration example: the coverage walk a DSMC boundary condition
-!> runs, through MOD_CoverageKernel's public API only.
+!> runs, through MOD_BranchingProbabilityModel's public API only.
 !>
 !> Loads the paper's coverage-weighted NN ensemble and grid model and, for
 !> the same velocity/angle sweep as examples/python/coverage_walk.py,
@@ -19,7 +19,7 @@
 !==================================================================================================================================
 PROGRAM monte_carlo_walk
 ! MODULES
-USE MOD_CoverageKernel
+USE MOD_BranchingProbabilityModel
 IMPLICIT NONE
 !----------------------------------------------------------------------------------------------------------------------------
 INTEGER,  PARAMETER :: NSteps = 20000, NTail = 8000

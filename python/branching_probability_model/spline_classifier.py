@@ -14,7 +14,7 @@ single raw column.
 Fitting uses sklearn's LogisticRegression (imported only when fitting).
 Evaluation is from scratch (bspline.py's basis evaluator + a plain matmul +
 softmax), so the same logic is ported line for line to Fortran
-(MOD_CoverageKernel_Classifier) and validated against this module.
+(MOD_BranchingProbabilityModel_Classifier) and validated against this module.
 
 Handles classes missing from the training data explicitly: with n_classes
 possible outcomes, a small fit (e.g. one grid cell) may never observe every

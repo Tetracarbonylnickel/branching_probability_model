@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 from scipy.interpolate import RegularGridInterpolator
 
-from coverage_kernel import spline_classifier as sc
-from coverage_kernel import grid_classifier as gc
+from branching_probability_model import spline_classifier as sc
+from branching_probability_model import grid_classifier as gc
 
 
 @pytest.fixture

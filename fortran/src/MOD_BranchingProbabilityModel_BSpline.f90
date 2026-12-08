@@ -1,7 +1,7 @@
 !==================================================================================================================================
 !> GENERIC: Cox-de Boor B-spline basis evaluation. Nothing here knows about
 !> coverage or any other domain concept -- pure basis-function math, reused
-!> by MOD_CoverageKernel_Classifier for every spline-expanded term.
+!> by MOD_BranchingProbabilityModel_Classifier for every spline-expanded term.
 !>
 !> Mirrors bspline.py exactly: same knot-vector convention, same
 !> "extrapolation freezes at the boundary span" rule, same "drop the LAST
@@ -13,9 +13,9 @@
 !> BasisFuns) so evaluating one point only touches the `degree+1` basis
 !> functions that are nonzero there, never the full knot vector.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_BSpline
+MODULE MOD_BranchingProbabilityModel_BSpline
 ! MODULES
-USE MOD_CoverageKernel_Types, ONLY: wp
+USE MOD_BranchingProbabilityModel_Types, ONLY: wp
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -175,4 +175,4 @@ DO j = 0, Degree
 END DO
 END FUNCTION BasisVector
 
-END MODULE MOD_CoverageKernel_BSpline
+END MODULE MOD_BranchingProbabilityModel_BSpline

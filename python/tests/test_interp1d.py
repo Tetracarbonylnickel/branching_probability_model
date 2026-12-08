@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import PchipInterpolator
 
-from coverage_kernel import interp1d as i1d
+from branching_probability_model import interp1d as i1d
 
 
 @pytest.fixture

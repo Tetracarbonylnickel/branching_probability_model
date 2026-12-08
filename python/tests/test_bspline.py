@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.preprocessing import SplineTransformer
 
-from coverage_kernel import bspline as bsp
+from branching_probability_model import bspline as bsp
 
 
 @pytest.fixture

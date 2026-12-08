@@ -1,6 +1,6 @@
 !==================================================================================================================================
 !> Cross-validation harness: loads the HDF5 models written by
-!> generate_reference_data.py and checks that MOD_CoverageKernel's public
+!> generate_reference_data.py and checks that MOD_BranchingProbabilityModel's public
 !> API reproduces the Python reference numbers (within Tol) for a battery of
 !> queries, including out-of-range velocities and angles, coverage 0 and the
 !> blend region beyond the sampled coverage range. Models:
@@ -11,9 +11,9 @@
 !> IErr code for a missing file. Every model is loaded in turn, which also
 !> checks that loading leaves the HDF5 library usable.
 !==================================================================================================================================
-PROGRAM test_coverage_kernel
+PROGRAM test_branching_probability_model
 ! MODULES
-USE MOD_CoverageKernel
+USE MOD_BranchingProbabilityModel
 USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: REAL64
 IMPLICIT NONE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -52,9 +52,9 @@ END IF
 
 IF (NFail > 0) THEN
   WRITE(*, '(A,I0,A)') "FAILED: ", NFail, " mismatch(es)"
-  ERROR STOP "coverage_kernel Fortran-vs-Python cross-validation FAILED"
+  ERROR STOP "branching_probability_model Fortran-vs-Python cross-validation FAILED"
 ELSE
-  WRITE(*, *) "All coverage_kernel Fortran-vs-Python cross-validation checks PASSED"
+  WRITE(*, *) "All branching_probability_model Fortran-vs-Python cross-validation checks PASSED"
 END IF
 
 CONTAINS
@@ -151,4 +151,4 @@ CLOSE(Unit)
 WRITE(*, '(3A,I0,A)') "Checked ", TRIM(FileName), ": ", LineNo, " cases"
 END SUBROUTINE CheckCount
 
-END PROGRAM test_coverage_kernel
+END PROGRAM test_branching_probability_model

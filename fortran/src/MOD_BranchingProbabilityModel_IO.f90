@@ -1,6 +1,6 @@
 !==================================================================================================================================
 !> Reads the HDF5 schema (docs/hdf5_schema.md) written by
-!> coverage_kernel/python/coverage_kernel/export_hdf5.py into a
+!> branching_probability_model/python/branching_probability_model/export_hdf5.py into a
 !> t_CoverageModel. Every shape quantity (n_classes, n_terms, grid shape,
 !> knot-vector length, layer widths, number of members) is discovered from
 !> the file itself, never assumed.
@@ -10,7 +10,7 @@
 !>
 !> Every dataset with more than one dimension is read as a flat 1-D buffer
 !> and indexed with the C-order (last-axis-fastest) convention of
-!> MOD_CoverageKernel_Interp1D's FlatIndexCOrder -- never into a native
+!> MOD_BranchingProbabilityModel_Interp1D's FlatIndexCOrder -- never into a native
 !> multi-dimensional Fortran array, which would silently transpose it.
 !>
 !> HDF5 library state: h5open_f is called (it is safe to call repeatedly),
@@ -19,13 +19,13 @@
 !> exists but does not match the schema stops with a message naming the
 !> failing item.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_IO
+MODULE MOD_BranchingProbabilityModel_IO
 ! MODULES
 USE HDF5
 USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_NAN
-USE MOD_CoverageKernel_Types,    ONLY: wp, NAME_LEN, t_Term, t_SplineClassifier, t_GridAxis, t_GridCell, &
+USE MOD_BranchingProbabilityModel_Types,    ONLY: wp, NAME_LEN, t_Term, t_SplineClassifier, t_GridAxis, t_GridCell, &
                                         t_GridModel, t_NNModel, t_MLP, t_CoverageModel
-USE MOD_CoverageKernel_MLP,      ONLY: IsKnownActivation
+USE MOD_BranchingProbabilityModel_MLP,      ONLY: IsKnownActivation
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -72,9 +72,9 @@ IErr = 0
 
 Model%FormatVersion = H5ReadStrAttr(FileID, "format_version")
 IF (TRIM(Model%FormatVersion) /= "1.0" .AND. TRIM(Model%FormatVersion) /= "1.1") THEN
-  WRITE(*,*) "MOD_CoverageKernel_IO: ", TRIM(FileName), " has format_version '", TRIM(Model%FormatVersion), &
+  WRITE(*,*) "MOD_BranchingProbabilityModel_IO: ", TRIM(FileName), " has format_version '", TRIM(Model%FormatVersion), &
              "', this reader supports 1.0 and 1.1"
-  ERROR STOP "MOD_CoverageKernel_IO: unsupported format_version"
+  ERROR STOP "MOD_BranchingProbabilityModel_IO: unsupported format_version"
 END IF
 Model%Scheme             = H5ReadStrAttr(FileID, "scheme")
 Model%NSites             = H5ReadIntAttr(FileID, "n_sites")
@@ -83,7 +83,7 @@ Model%ZeroedFullIndex    = H5ReadIntAttr(FileID, "zeroed_full_index")    + 1
 Model%AbsorbingFullIndex = H5ReadIntAttr(FileID, "absorbing_full_index") + 1
 Model%NClasses           = H5ReadIntAttr(FileID, "n_classes")
 Model%CoverageDelta      = H5ReadRealFlat(FileID, "coverage_delta")
-IF (SIZE(Model%CoverageDelta) /= Model%NClasses) ERROR STOP "MOD_CoverageKernel_IO: coverage_delta length /= n_classes"
+IF (SIZE(Model%CoverageDelta) /= Model%NClasses) ERROR STOP "MOD_BranchingProbabilityModel_IO: coverage_delta length /= n_classes"
 
 Model%HasModelArea = H5AttrExists(FileID, "model_area_nm2")
 Model%ModelAreaNm2 = 0.0_wp
@@ -99,8 +99,8 @@ CASE ("grid")
 CASE ("nn_ensemble")
   CALL ReadNNModel(FileID, Model%NClasses, Model%NN)
 CASE DEFAULT
-  WRITE(*,*) "MOD_CoverageKernel_IO: ", TRIM(FileName), " has scheme '", TRIM(Model%Scheme), "'"
-  ERROR STOP "MOD_CoverageKernel_IO: unknown /scheme (expected 'grid' or 'nn_ensemble')"
+  WRITE(*,*) "MOD_BranchingProbabilityModel_IO: ", TRIM(FileName), " has scheme '", TRIM(Model%Scheme), "'"
+  ERROR STOP "MOD_BranchingProbabilityModel_IO: unknown /scheme (expected 'grid' or 'nn_ensemble')"
 END SELECT
 
 CALL h5fclose_f(FileID, hdferr)
@@ -115,8 +115,8 @@ SUBROUTINE Chk(hdferr, What, Name)
 INTEGER,          INTENT(IN) :: hdferr
 CHARACTER(LEN=*), INTENT(IN) :: What, Name
 IF (hdferr < 0) THEN
-  WRITE(*,*) "MOD_CoverageKernel_IO: HDF5 call failed: ", TRIM(What), " ", TRIM(Name)
-  ERROR STOP "MOD_CoverageKernel_IO: model file does not match the schema (see message above)"
+  WRITE(*,*) "MOD_BranchingProbabilityModel_IO: HDF5 call failed: ", TRIM(What), " ", TRIM(Name)
+  ERROR STOP "MOD_BranchingProbabilityModel_IO: model file does not match the schema (see message above)"
 END IF
 END SUBROUTINE Chk
 
@@ -347,7 +347,7 @@ DO t = 1, NTerms
     Terms(t)%NKnots       = -1
     Terms(t)%NFeaturesOut = 1
   ELSE
-    ERROR STOP "MOD_CoverageKernel_IO: unknown term kind (expected 'spline' or 'linear')"
+    ERROR STOP "MOD_BranchingProbabilityModel_IO: unknown term kind (expected 'spline' or 'linear')"
   END IF
 END DO
 END SUBROUTINE ReadTermSpec
@@ -376,7 +376,7 @@ DO d = 1, NAxes
 END DO
 CALL CloseGroup(CeilAxesGroupID)
 Grid = H5ReadRealFlat(GroupID, "ceiling_grid")
-IF (SIZE(Grid) /= PRODUCT(Shape_)) ERROR STOP "MOD_CoverageKernel_IO: ceiling_grid size does not match its axes"
+IF (SIZE(Grid) /= PRODUCT(Shape_)) ERROR STOP "MOD_BranchingProbabilityModel_IO: ceiling_grid size does not match its axes"
 END SUBROUTINE ReadCeilingGrid
 
 !==================================================================================================================================
@@ -396,7 +396,7 @@ REAL(wp), ALLOCATABLE :: WFlat(:)
 !----------------------------------------------------------------------------------------------------------------------------
 CALL OpenGroup(FileID, "nn", GroupID)
 IF (TRIM(H5ReadStrAttr(GroupID, "combination")) /= "mean") &
-  ERROR STOP "MOD_CoverageKernel_IO: /nn/combination must be 'mean'"
+  ERROR STOP "MOD_BranchingProbabilityModel_IO: /nn/combination must be 'mean'"
 NN%NMembers    = H5ReadIntAttr(GroupID, "n_members")
 NN%CoverageMax = H5ReadRealAttr(GroupID, "coverage_max")
 NN%OffsetClass = H5ReadIntAttr(GroupID, "offset_class") + 1
@@ -416,18 +416,18 @@ DO m = 1, NN%NMembers
       CALL OpenGroup(MemberID, "layer_" // IntToStr(l - 1), LayerID)
       Net%Layers(l)%Activation = H5ReadStrAttr(LayerID, "activation")
       IF (.NOT. IsKnownActivation(Net%Layers(l)%Activation)) &
-        ERROR STOP "MOD_CoverageKernel_IO: unknown activation in /nn (expected silu, tanh, relu or linear)"
+        ERROR STOP "MOD_BranchingProbabilityModel_IO: unknown activation in /nn (expected silu, tanh, relu or linear)"
       Net%Layers(l)%B = H5ReadRealFlat(LayerID, "biases")
       WFlat = H5ReadRealFlat(LayerID, "weights")
       NOut = SIZE(Net%Layers(l)%B)
-      IF (SIZE(WFlat) /= NIn * NOut) ERROR STOP "MOD_CoverageKernel_IO: /nn layer weights do not match the layer widths"
+      IF (SIZE(WFlat) /= NIn * NOut) ERROR STOP "MOD_BranchingProbabilityModel_IO: /nn layer weights do not match the layer widths"
       Net%Layers(l)%NIn  = NIn
       Net%Layers(l)%NOut = NOut
       Net%Layers(l)%W = RESHAPE(WFlat, [NOut, NIn])
       CALL CloseGroup(LayerID)
       NIn = NOut
     END DO
-    IF (NIn /= NClasses) ERROR STOP "MOD_CoverageKernel_IO: last /nn layer width /= n_classes"
+    IF (NIn /= NClasses) ERROR STOP "MOD_BranchingProbabilityModel_IO: last /nn layer width /= n_classes"
   END ASSOCIATE
   CALL CloseGroup(MemberID)
 END DO
@@ -489,7 +489,7 @@ PresentFlat     = H5ReadIntFlat(CellsGroupID, "present_classes")
 CoefFlat        = H5ReadRealFlat(CellsGroupID, "coef")
 InterceptFlat   = H5ReadRealFlat(CellsGroupID, "intercept")
 IF (SIZE(CoverageMaxFlat) /= NCells .OR. SIZE(CoefFlat) /= NCells * NClasses * NFeatures) &
-  ERROR STOP "MOD_CoverageKernel_IO: /grid/cells sizes do not match the axes and terms"
+  ERROR STOP "MOD_BranchingProbabilityModel_IO: /grid/cells sizes do not match the axes and terms"
 
 ALLOCATE(Model%Cells(NCells))
 
@@ -547,4 +547,4 @@ CALL CloseGroup(CellsGroupID)
 CALL CloseGroup(GroupID)
 END SUBROUTINE ReadGridModel
 
-END MODULE MOD_CoverageKernel_IO
+END MODULE MOD_BranchingProbabilityModel_IO

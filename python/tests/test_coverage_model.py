@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from coverage_kernel import coverage_model as cm
-from coverage_kernel import spline_classifier as sc
+from branching_probability_model import coverage_model as cm
+from branching_probability_model import spline_classifier as sc
 
 
 @pytest.fixture

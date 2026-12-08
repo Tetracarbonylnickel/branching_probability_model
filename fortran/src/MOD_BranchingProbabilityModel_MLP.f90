@@ -3,9 +3,9 @@
 !> activation each). Mirrors nn.py's MLP.logits: this module has no idea
 !> what the inputs or outputs mean.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_MLP
+MODULE MOD_BranchingProbabilityModel_MLP
 ! MODULES
-USE MOD_CoverageKernel_Types, ONLY: wp, t_MLP
+USE MOD_BranchingProbabilityModel_Types, ONLY: wp, t_MLP
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -56,7 +56,7 @@ CASE ("relu")
 CASE ("linear")
   CONTINUE
 CASE DEFAULT
-  ERROR STOP "MOD_CoverageKernel_MLP: unknown activation (expected silu, tanh, relu or linear)"
+  ERROR STOP "MOD_BranchingProbabilityModel_MLP: unknown activation (expected silu, tanh, relu or linear)"
 END SELECT
 END SUBROUTINE ApplyActivation
 
@@ -69,4 +69,4 @@ LOGICAL :: Known
 Known = ANY(TRIM(Name) == ["silu  ", "tanh  ", "relu  ", "linear"])
 END FUNCTION IsKnownActivation
 
-END MODULE MOD_CoverageKernel_MLP
+END MODULE MOD_BranchingProbabilityModel_MLP

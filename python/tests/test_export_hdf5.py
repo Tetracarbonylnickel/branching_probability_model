@@ -2,12 +2,12 @@ import h5py
 import numpy as np
 import pytest
 
-from coverage_kernel import spline_classifier as sc
-from coverage_kernel import grid_classifier as gc
-from coverage_kernel import coverage_model as cm
-from coverage_kernel import export_hdf5 as eh
-from coverage_kernel import nn
-from coverage_kernel import load_model
+from branching_probability_model import spline_classifier as sc
+from branching_probability_model import grid_classifier as gc
+from branching_probability_model import coverage_model as cm
+from branching_probability_model import export_hdf5 as eh
+from branching_probability_model import nn
+from branching_probability_model import load_model
 
 
 @pytest.fixture

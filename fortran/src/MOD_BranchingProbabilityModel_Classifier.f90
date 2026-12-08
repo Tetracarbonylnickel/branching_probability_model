@@ -7,15 +7,15 @@
 !> multinomial logistic classifier over it.
 !>
 !> Classes never observed at fit time are entirely absent from Coef/
-!> Intercept (see t_SplineClassifier's docstring in MOD_CoverageKernel_Types)
+!> Intercept (see t_SplineClassifier's docstring in MOD_BranchingProbabilityModel_Types)
 !> -- EvalSplineClassifier reconstructs the full NClasses-length probability
 !> vector by softmaxing only over PresentClasses and scattering zeros
 !> elsewhere, never by reading Coef as if it were already dense.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_Classifier
+MODULE MOD_BranchingProbabilityModel_Classifier
 ! MODULES
-USE MOD_CoverageKernel_Types,   ONLY: wp, t_Term, t_SplineClassifier
-USE MOD_CoverageKernel_BSpline, ONLY: BasisVector
+USE MOD_BranchingProbabilityModel_Types,   ONLY: wp, t_Term, t_SplineClassifier
+USE MOD_BranchingProbabilityModel_BSpline, ONLY: BasisVector
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -89,4 +89,4 @@ DO p = 1, Clf%NPresentClasses
 END DO
 END FUNCTION EvalSplineClassifier
 
-END MODULE MOD_CoverageKernel_Classifier
+END MODULE MOD_BranchingProbabilityModel_Classifier

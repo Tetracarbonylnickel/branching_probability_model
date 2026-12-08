@@ -1,5 +1,5 @@
 [project]
-name = "coverage_kernel"
+name = "branching_probability_model"
 version = "0.2.0"
 description = "Coverage-dependent branching-probability models (NN ensemble and grid scheme) for DSMC gas-surface boundary conditions, with a Fortran inference port."
 requires-python = ">=3.10"
@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-train = ["jax", "flax", "optax"]          # NN training (coverage_kernel.nn_train)
-data = ["pandas", "znh5md"]              # impact-data reader (coverage_kernel.data)
+train = ["jax", "flax", "optax"]          # NN training (branching_probability_model.nn_train)
+data = ["pandas", "znh5md"]              # impact-data reader (branching_probability_model.data)
 test = ["pytest"]
 
 [build-system]
@@ -21,4 +21,4 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["coverage_kernel*"]
+include = ["branching_probability_model*"]

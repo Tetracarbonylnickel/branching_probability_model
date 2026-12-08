@@ -1,15 +1,15 @@
 !==================================================================================================================================
-!> Shared derived types for the coverage_kernel Fortran port.
+!> Shared derived types for the branching_probability_model Fortran port.
 !>
 !> Every shape quantity (number of classes, number of terms, number of grid
 !> axes, axis lengths, spline knot counts, network layer widths, number of
 !> ensemble members) is a runtime property of the loaded model -- read from
-!> the HDF5 file by MOD_CoverageKernel_IO, never a compiled-in constant. The
+!> the HDF5 file by MOD_BranchingProbabilityModel_IO, never a compiled-in constant. The
 !> exceptions are properties of the interpolation methods rather than of any
 !> dataset: MAX_WINDOW (the largest local interpolation stencil any supported
 !> 1-D method needs) and the length of the string tags stored in the file.
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_Types
+MODULE MOD_BranchingProbabilityModel_Types
 ! MODULES
 USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: REAL64
 IMPLICIT NONE
@@ -94,7 +94,7 @@ END TYPE t_GridModel
 !==================================================================================================================================
 !> One dense layer of a feed-forward network: Y = Act(W X + B).
 !> W is stored as (NOut, NIn); the file stores (n_in, n_out) in C-order,
-!> which is the same flat buffer (see MOD_CoverageKernel_IO).
+!> which is the same flat buffer (see MOD_BranchingProbabilityModel_IO).
 !==================================================================================================================================
 TYPE :: t_DenseLayer
   INTEGER                    :: NIn, NOut
@@ -154,4 +154,4 @@ TYPE :: t_CoverageModel
   TYPE(t_NNModel)          :: NN                     !> valid iff Scheme == "nn_ensemble"
 END TYPE t_CoverageModel
 
-END MODULE MOD_CoverageKernel_Types
+END MODULE MOD_BranchingProbabilityModel_Types

@@ -5,7 +5,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
 
-from coverage_kernel import spline_classifier as sc
+from branching_probability_model import spline_classifier as sc
 
 
 @pytest.fixture

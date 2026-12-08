@@ -2,7 +2,7 @@
 coverage_walk.py
 ================
 Uses the paper's branching models the way a coverage-tracking DSMC boundary
-condition does, through coverage_kernel only:
+condition does, through branching_probability_model only:
 
 1. load the coverage-weighted NN ensemble (the working model) and the grid model;
 2. print the outcome probabilities at a few conditions, with the spread of the
@@ -25,8 +25,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from coverage_kernel import load_model
-from coverage_kernel.coverage_model import (net_flux_crossing, run_coverage_walk, sample_outcome,
+from branching_probability_model import load_model
+from branching_probability_model.coverage_model import (net_flux_crossing, run_coverage_walk, sample_outcome,
                                             stationary_distribution)
 
 HERE = Path(__file__).resolve().parent

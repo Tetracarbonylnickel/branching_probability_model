@@ -1,6 +1,6 @@
 !==================================================================================================================================
 !> GENERIC: local-window 1-D interpolation building blocks, reused by
-!> MOD_CoverageKernel_Grid to interpolate across a sampled grid axis (e.g.
+!> MOD_BranchingProbabilityModel_Grid to interpolate across a sampled grid axis (e.g.
 !> velocity or angle). Nothing here knows about coverage, outcomes, or any
 !> other domain concept -- it operates on plain (x, y) arrays. Mirrors
 !> interp1d.py exactly (see that file's docstring for the numerical
@@ -13,9 +13,9 @@
 !> supported throughout since that's the only use this project has for it
 !> (interpolating a whole probability vector across a grid axis).
 !==================================================================================================================================
-MODULE MOD_CoverageKernel_Interp1D
+MODULE MOD_BranchingProbabilityModel_Interp1D
 ! MODULES
-USE MOD_CoverageKernel_Types, ONLY: wp
+USE MOD_BranchingProbabilityModel_Types, ONLY: wp
 IMPLICIT NONE
 PRIVATE
 !----------------------------------------------------------------------------------------------------------------------------
@@ -76,7 +76,7 @@ CASE ("pchip")
   Lo = MAX(i - 1, 1)
   Hi = MIN(i + 2, n)
 CASE DEFAULT
-  ERROR STOP "MOD_CoverageKernel_Interp1D: unknown interpolation method"
+  ERROR STOP "MOD_BranchingProbabilityModel_Interp1D: unknown interpolation method"
 END SELECT
 END SUBROUTINE LocalWindow
 
@@ -170,7 +170,7 @@ END FUNCTION LinearEvalWindowVec
 !> mirroring what evaluating the full axis with
 !> scipy.interpolate.PchipInterpolator would do.
 !>
-!> Precondition (guaranteed by how MOD_CoverageKernel_Grid constructs
+!> Precondition (guaranteed by how MOD_BranchingProbabilityModel_Grid constructs
 !> XWindow/YWindow via LocalWindow, never violated through that call path):
 !> the bracket found within the window can only fall at its very first
 !> sub-interval if XWindow(1) is also the true global edge.
@@ -236,17 +236,17 @@ END FUNCTION PchipEvalWindowVec
 !==================================================================================================================================
 !> N-dimensional multilinear interpolation of a small precomputed flattened
 !> array Values (C-order / last-axis-fastest, matching how
-!> MOD_CoverageKernel_IO reads it from HDF5 and how
-!> MOD_CoverageKernel_Grid's FlatIndex computes offsets), clipping the
+!> MOD_BranchingProbabilityModel_IO reads it from HDF5 and how
+!> MOD_BranchingProbabilityModel_Grid's FlatIndex computes offsets), clipping the
 !> query into range on every axis first (never extrapolates). Used for the
 !> NN ensemble's ceiling grid, where the interpolated *value* is a smooth
 !> safety boundary (always linear, never pchip -- no shape-preservation
 !> concern, and the grid is cheap enough that lazy evaluation buys nothing
-!> here unlike the per-cell classifiers in MOD_CoverageKernel_Grid).
+!> here unlike the per-cell classifiers in MOD_BranchingProbabilityModel_Grid).
 !==================================================================================================================================
 RECURSIVE FUNCTION MultilinearClipped(Axes, AxesShape, Values, Query, Depth, FixedIdx) RESULT(V)
 ! MODULES
-USE MOD_CoverageKernel_Types, ONLY: t_GridAxis
+USE MOD_BranchingProbabilityModel_Types, ONLY: t_GridAxis
 ! INPUT / OUTPUT VARIABLES
 TYPE(t_GridAxis), INTENT(IN) :: Axes(:)
 INTEGER,          INTENT(IN) :: AxesShape(:)
@@ -290,7 +290,7 @@ END FUNCTION MultilinearClipped
 
 !==================================================================================================================================
 !> Flat (1-based) offset into a C-order (last axis fastest, matching
-!> NumPy's default and how MOD_CoverageKernel_IO/export_hdf5.py lay out
+!> NumPy's default and how MOD_BranchingProbabilityModel_IO/export_hdf5.py lay out
 !> every grid-shaped array) flattened array, given AxesShape(1:NAxes) and
 !> 1-based MultiIdx(1:NAxes).
 !==================================================================================================================================
@@ -311,4 +311,4 @@ END DO
 Flat = Flat + 1
 END FUNCTION FlatIndexCOrder
 
-END MODULE MOD_CoverageKernel_Interp1D
+END MODULE MOD_BranchingProbabilityModel_Interp1D

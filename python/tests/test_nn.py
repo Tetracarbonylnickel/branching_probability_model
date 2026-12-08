@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from coverage_kernel import coverage_model as cm
-from coverage_kernel import nn
+from branching_probability_model import coverage_model as cm
+from branching_probability_model import nn
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ def test_jax_training_matches_numpy_inference(physics):
     """Trained JAX network and its NumPy conversion give the same probabilities."""
     pytest.importorskip("jax")
     pytest.importorskip("flax")
-    from coverage_kernel import nn_train
+    from branching_probability_model import nn_train
     import jax.numpy as jnp
 
     rng = np.random.default_rng(5)
@@ -120,7 +120,7 @@ def test_jax_training_matches_numpy_inference(physics):
 
 def test_coverage_weights():
     pytest.importorskip("jax")
-    from coverage_kernel import nn_train
+    from branching_probability_model import nn_train
     cov = np.array([5] * 90 + [15] * 10)
     w = np.asarray(nn_train.coverage_weights(cov, gamma=0.5, cap=20.0))
     assert abs(w.mean() - 1.0) < 1e-6

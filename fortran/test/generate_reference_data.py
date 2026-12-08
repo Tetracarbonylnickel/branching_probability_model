@@ -1,7 +1,7 @@
 """
 generate_reference_data.py
 ==========================
-Writes the HDF5 models and the expected outputs that test_coverage_kernel.f90
+Writes the HDF5 models and the expected outputs that test_branching_probability_model.f90
 checks the Fortran port against:
 
   data/grid_test.h5, data/nn_test.h5    small synthetic models (n_sites 16,
@@ -17,7 +17,7 @@ checks the Fortran port against:
 Class convention throughout (as in the project): 0 adsorption (+1),
 1 O desorption (0), 2 O2 desorption (-1).
 
-    python test/generate_reference_data.py      # from fortran/, with coverage_kernel installed
+    python test/generate_reference_data.py      # from fortran/, with branching_probability_model installed
 """
 
 import shutil
@@ -25,11 +25,11 @@ from pathlib import Path
 
 import numpy as np
 
-from coverage_kernel import coverage_model as cm
-from coverage_kernel import export_hdf5 as eh
-from coverage_kernel import grid_classifier as gc
-from coverage_kernel import nn
-from coverage_kernel import spline_classifier as sc
+from branching_probability_model import coverage_model as cm
+from branching_probability_model import export_hdf5 as eh
+from branching_probability_model import grid_classifier as gc
+from branching_probability_model import nn
+from branching_probability_model import spline_classifier as sc
 
 HERE = Path(__file__).resolve().parent
 DATA_DIR = HERE / "data"
